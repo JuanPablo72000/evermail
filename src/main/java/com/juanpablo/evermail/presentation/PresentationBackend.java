@@ -13,6 +13,11 @@ public interface PresentationBackend {
     OperationHandle<Account> login(OAuthProvider provider);
     OperationHandle<Void> logout();
     OperationHandle<InboxPage> inbox(InboxAction action, InboxCursor cursor);
+    default OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
+        if (folder != MailFolder.INBOX) throw new UnsupportedOperationException("Mailbox not supported");
+        return inbox(action, cursor);
+    }
+    default void mailboxChanged() { }
     OperationHandle<MailHeader> header(UUID mailId);
     default java.util.Optional<OperationHandle<AvatarPhoto>> avatar(String email) { return java.util.Optional.empty(); }
     default void readerClosed(UUID mailId) { }

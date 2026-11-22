@@ -18,6 +18,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
     private ImapInbox reusable;
     private UUID reusableAccount;
     private String reusableToken;
+    private MailFolder reusableFolder;
     private static final ScheduledExecutorService CLOSER = Executors.newScheduledThreadPool(2,
             Thread.ofPlatform().daemon().name("evermail-deadline-", 0).factory());
 
@@ -31,6 +32,8 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         properties.setProperty("mail.imaps.auth.mechanisms", "XOAUTH2");
         properties.setProperty("mail.imaps.ssl.enable", "true");
         properties.setProperty("mail.imaps.ssl.checkserveridentity", "true");
+        properties.put("mail.imaps.ssl.socketFactory", new BoundedImapSocketFactory());
+        properties.setProperty("mail.imaps.socketFactory.fallback", "false");
         properties.setProperty("mail.imaps.peek", "true");
         // Fewer round trips for HTML bodies; keep bounded partial reads and skip attachments.
         properties.setProperty("mail.imaps.partialfetch", "true");
@@ -64,11 +67,16 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
 
     @Override
     public synchronized InboxSession openInbox(UUID accountId, Deadline deadline) throws EvermailException {
+        return openMailbox(accountId, MailFolder.INBOX, deadline);
+    }
+
+    @Override
+    public synchronized InboxSession openMailbox(UUID accountId, MailFolder role, Deadline deadline) throws EvermailException {
         OAuthCredentials credentials = auth.ensureCredentials(accountId, deadline);
         Account account = accounts.require(accountId);
         if (reusable != null && reusable.isLeased())
             throw new SessionException(ErrorCode.LOCAL_TIMEOUT, "Inbox connection is already in use");
-        if (reusable != null && accountId.equals(reusableAccount)
+        if (reusable != null && role == reusableFolder && accountId.equals(reusableAccount)
                 && credentials.getAccessToken().equals(reusableToken) && reusable.borrow(deadline)) return reusable;
         close();
         Store store = null;
@@ -82,7 +90,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
             }, deadline.remainingMillis(), TimeUnit.MILLISECONDS);
             store.connect(account.getProvider().getImapHost(), account.getProvider().getImapPort(),
                     account.getEmail(), credentials.getAccessToken());
-            Folder folder = store.getFolder("INBOX");
+            Folder folder = ImapFolders.resolve(store, role, account.getProvider(), deadline);
             folder.open(Folder.READ_ONLY);
             if (!(folder instanceof UIDFolder uidFolder)) {
                 throw new MessagingException("Server has no UID support");
@@ -92,10 +100,11 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
             closer.cancel(false);
             // A connect timeout may already be running: never reuse a store it could still close.
             deadline.check();
-            ImapInbox opened = new ImapInbox(store, folder, uidFolder);
+            ImapInbox opened = new ImapInbox(store, folder, uidFolder, CLOSER, role);
             if (!opened.borrow(deadline)) throw new MessagingException("Inbox connection unavailable");
             reusable = opened;
             reusableAccount = accountId;
+            reusableFolder = role;
             reusableToken = credentials.getAccessToken();
             return opened;
         } catch (Exception e) {
@@ -115,6 +124,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         reusable = null;
         reusableAccount = null;
         reusableToken = null;
+        reusableFolder = null;
     }
 
     @Override
@@ -167,6 +177,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         private final Store store;
         private final Folder folder;
         private final UIDFolder uids;
+        private final MailFolder role;
         private ScheduledFuture<?> closer;
         private long generation;
         private boolean leased;
@@ -177,10 +188,14 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
             this(store, folder, uids, CLOSER);
         }
         ImapInbox(Store store, Folder folder, UIDFolder uids, ScheduledExecutorService scheduler) {
+            this(store, folder, uids, scheduler, MailFolder.INBOX);
+        }
+        ImapInbox(Store store, Folder folder, UIDFolder uids, ScheduledExecutorService scheduler, MailFolder role) {
             this.store = store;
             this.folder = folder;
             this.uids = uids;
             this.scheduler = scheduler;
+            this.role = role;
         }
         synchronized boolean isLeased() { return leased; }
 
@@ -219,6 +234,8 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         public RemoteInboxPage fetchLatest(int size, Deadline deadline) throws EvermailException {
             try {
                 return page(folder.getMessageCount(), Long.MAX_VALUE, size, deadline);
+            } catch (StackOverflowError malformed) {
+                throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
             } catch (Exception e) {
                 throw fetchError(e);
             }
@@ -227,7 +244,8 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         @Override
         public RemoteInboxPage fetchBefore(InboxCursor cursor, int size, Deadline deadline) throws EvermailException {
             try {
-                if (cursor.getUidValidity() != uids.getUIDValidity()) {
+                if (cursor.getFolder() != role || !cursor.getMailboxName().equals(folder.getFullName())
+                        || cursor.getUidValidity() != uids.getUIDValidity()) {
                     throw new MailFetchException(ErrorCode.CURSOR_INVALID, "Mailbox generation changed");
                 }
                 Message anchor = uids.getMessageByUID(cursor.getBeforeUid());
@@ -250,6 +268,8 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                     }
                 }
                 return page(end, cursor.getBeforeUid(), size, deadline);
+            } catch (StackOverflowError malformed) {
+                throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
             } catch (Exception e) {
                 throw fetchError(e);
             }
@@ -262,7 +282,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                     ? (end == 0 ? Math.max(1, uids.getUIDNext() - 1) : uids.getUID(folder.getMessage(end)))
                     : Math.max(1, before - 1);
             if (end == 0) {
-                return new RemoteInboxPage(validity, 1, upper, List.of(), false);
+                return new RemoteInboxPage(role, folder.getFullName(), validity, 1, upper, List.of(), false);
             }
             int start = Math.max(1, end - size + 1);
             Message[] messages = folder.getMessages(start, end);
@@ -283,22 +303,25 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                 lower = Math.min(lower, uid);
                 Address[] from = message.getFrom();
                 InternetAddress sender = from != null && from.length > 0 && from[0] instanceof InternetAddress a ? a : null;
-                Date date = message.getReceivedDate();
+                Date date = role == MailFolder.INBOX ? message.getReceivedDate() : message.getSentDate();
+                if (date == null) date = message.getReceivedDate();
                 String[] ids = message.getHeader("Message-ID");
-                result.add(new RemoteMessage(new RemoteMailHeader(new RemoteMailId(validity, uid),
-                        ids == null || ids.length == 0 ? null : ids[0],
-                        sender == null ? null : sender.getAddress(), sender == null ? null : sender.getPersonal(),
-                        message.getSubject() == null ? "" : message.getSubject(),
+                result.add(new RemoteMessage(new RemoteMailHeader(new RemoteMailId(role, folder.getFullName(), validity, uid),
+                        ids == null || ids.length == 0 ? null : MimeUtil.boundedHeader(ids[0], 1024),
+                        sender == null ? null : MimeUtil.boundedHeader(sender.getAddress(), 254),
+                        sender == null ? null : MimeUtil.boundedHeader(sender.getPersonal(), com.juanpablo.evermail.config.AppConstants.MAX_NAME_CHARS),
+                        MimeUtil.boundedHeader(Objects.toString(message.getSubject(), ""), com.juanpablo.evermail.config.AppConstants.MAX_SUBJECT_CHARS),
                         date == null ? Instant.now() : date.toInstant()), MimeUtil.extractRecipients(message)));
             }
-            return new RemoteInboxPage(validity, start == 1 ? 1 : lower, upper, result, start > 1);
+            return new RemoteInboxPage(role, folder.getFullName(), validity, start == 1 ? 1 : lower, upper, result, start > 1);
         }
 
         @Override
         public RemoteMailContent fetchContent(RemoteMailId id, Deadline deadline) throws EvermailException {
             try {
                 deadline.check();
-                if (id.getUidValidity() != uids.getUIDValidity()) {
+                if (id.getFolder() != role || !id.getMailboxName().equals(folder.getFullName())
+                        || id.getUidValidity() != uids.getUIDValidity()) {
                     throw new MailFetchException(ErrorCode.CURSOR_INVALID, "Mailbox generation changed");
                 }
                 Message message = uids.getMessageByUID(id.getUid());
@@ -312,6 +335,8 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                 RemoteMailContent content = HybridMime.extract(message, deadline);
                 deadline.check();
                 return content;
+            } catch (StackOverflowError malformed) {
+                throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
             } catch (Exception e) {
                 throw fetchError(e);
             }

@@ -38,7 +38,8 @@ class MailPresenterTest {
         presenter.loadInbox(); backend.inboxes.getLast().complete(page(false, mails)); flush();
     }
     private void body(UUID id, boolean html) {
-        MailContent content = new MailContent(id, "Private body", html ? "<p>Body</p>" : null, false, false, List.of());
+        MailContent content = new MailContent(id, "Private body", html ? "<p>Body</p>" : null,
+                html && backend.enhanceImages, false, List.of());
         backend.contents.getLast().complete(new MailPresentation(content, html ? "<html>Body</html>" : null)); flush();
     }
 
@@ -139,6 +140,7 @@ class MailPresenterTest {
         presenter.openMail(mail(3).getId());
         backend.headers.getLast().complete(mail(3)); flush();
         body(mail(3).getId(), true);
+        assertEquals(1, backend.images.size());
         var oldImages = backend.images.getLast();
         var oldPresentation = presenter.state().reader().content();
         presenter.nextMail();
@@ -189,17 +191,24 @@ class MailPresenterTest {
     }
 
     @Test void bodyIsReadableWhileImagesArePendingAndLateImagesCannotReplaceAnotherMail() {
+        presenter.setAutomaticImages(false);
         backend.enhanceImages = true;
         inbox(mail(1), mail(2)); presenter.openMail(mail(1).getId());
         backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
         assertEquals(ReaderPhase.READY, presenter.state().reader().phase());
         var first = presenter.state().reader().content();
+        assertTrue(backend.images.isEmpty());
+        presenter.showText(); presenter.showFormatted();
+        assertTrue(backend.images.isEmpty());
+        presenter.loadImages();
         var pending = backend.images.getLast();
         presenter.showText();
+        assertTrue(pending.cancelled);
         pending.complete(first); flush();
         assertEquals(BodyMode.TEXT, presenter.state().reader().mode());
         presenter.openMail(mail(1).getId());
         backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
+        presenter.loadImages();
         pending = backend.images.getLast();
         presenter.openMail(mail(2).getId());
         assertTrue(pending.cancelled);
@@ -213,16 +222,46 @@ class MailPresenterTest {
         inbox(mail(1)); presenter.openMail(mail(1).getId());
         backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
         var first = presenter.state().reader().content();
+        presenter.loadImages();
         backend.images.getLast().fail(ErrorCode.NETWORK_TIMEOUT); flush();
         assertSame(first, presenter.state().reader().content());
         assertEquals(ReaderPhase.READY, presenter.state().reader().phase());
         presenter.openMail(mail(1).getId());
         backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
+        presenter.loadImages();
         var pending = backend.images.getLast();
         presenter.requestLogout(); presenter.confirmLogout();
         assertTrue(pending.cancelled);
         pending.complete(first); flush();
         assertNull(presenter.state().reader().content());
+    }
+
+    @Test void automaticImagesDefaultToOnAndChangingPreferenceCancelsAndRejectsOldResults() {
+        backend.enhanceImages = true;
+        assertTrue(presenter.automaticImages());
+        inbox(mail(1)); presenter.openMail(mail(1).getId());
+        backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
+        assertEquals(1, backend.images.size());
+        var first = presenter.state().reader().content();
+        var old = backend.images.getFirst();
+        presenter.setAutomaticImages(false);
+        assertTrue(old.cancelled);
+        assertFalse(presenter.state().reader().imagesLoading());
+        presenter.showText(); presenter.showFormatted();
+        assertEquals(1, backend.images.size());
+        presenter.setAutomaticImages(true);
+        assertEquals(2, backend.images.size());
+        var obsolete = new MailPresentation(new MailContent(mail(1).getId(), "old", List.of()), null);
+        backend.imageProgress.getFirst().accept(obsolete);
+        old.complete(obsolete); flush();
+        assertSame(first, presenter.state().reader().content());
+        assertTrue(presenter.state().reader().imagesLoading());
+        presenter.setAutomaticImages(false);
+        presenter.openMail(mail(1).getId());
+        backend.headers.getLast().complete(mail(1)); flush(); body(mail(1).getId(), true);
+        assertEquals(2, backend.images.size());
+        presenter.loadImages();
+        assertEquals(3, backend.images.size());
     }
 
     @Test void plainOnlyMailCannotSwitchToNonexistentHtml() {
@@ -434,7 +473,56 @@ class MailPresenterTest {
         assertFalse(presenter.state().avatarPermissionRequired());
     }
 
+    @Test void switchingFoldersCancelsOldResultsAndKeepsComposeAndNavigationScoped() {
+        inbox(mail(1)); presenter.editDraft(draft);
+        presenter.refreshInbox();
+        var previous = backend.inboxes.getLast();
+        presenter.selectFolder(MailFolder.SENT);
+        assertTrue(previous.cancelled);
+        assertTrue(presenter.state().inbox().items().isEmpty());
+        assertEquals(MailFolder.SENT, backend.folders.getLast());
+        previous.complete(page(false, mail(1))); flush();
+        assertTrue(presenter.state().inbox().items().isEmpty());
+        var sentCursor = new InboxCursor(account.getId(), MailFolder.SENT, "Sent", 1, 9);
+        backend.inboxes.getLast().complete(new InboxPage(List.of(mail(3), mail(2)), sentCursor, true, false, false)); flush();
+        presenter.loadMore();
+        assertEquals(sentCursor, backend.lastCursor);
+        assertEquals(MailFolder.SENT, backend.folders.getLast());
+        backend.inboxes.getLast().complete(page(false, mail(4))); flush();
+        presenter.openMail(mail(2).getId());
+        presenter.nextMail();
+        assertEquals(mail(4).getId(), presenter.state().reader().mailId());
+        var oldHeader = backend.headers.getLast();
+        presenter.selectFolder(MailFolder.DRAFTS);
+        oldHeader.complete(mail(4)); flush();
+        assertNull(presenter.state().reader().mailId());
+        assertEquals(MailFolder.DRAFTS, presenter.state().inbox().folder());
+        assertEquals(draft, presenter.state().compose().draft());
+        backend.inboxes.getLast().complete(page(false)); flush();
+        assertTrue(presenter.state().inbox().empty());
+        assertFalse(presenter.state().canReadNext());
+        presenter.selectFolder(MailFolder.INBOX);
+        assertEquals(MailFolder.INBOX, backend.folders.getLast());
+    }
+
+    @Test void readerBackReturnsToItsFolderAndFolderFailureDoesNotShowInboxMessages() {
+        inbox(mail(1));
+        presenter.selectFolder(MailFolder.SENT);
+        backend.inboxes.getLast().complete(page(false, mail(2))); flush();
+        presenter.openMail(mail(2).getId()); presenter.backToInbox();
+        assertEquals(MailFolder.SENT, presenter.state().inbox().folder());
+        assertEquals(List.of(mail(2)), presenter.state().inbox().items());
+        presenter.selectFolder(MailFolder.DRAFTS);
+        backend.inboxes.getLast().fail(ErrorCode.IMAP_FOLDER_NOT_FOUND); flush();
+        assertTrue(presenter.state().inbox().items().isEmpty());
+        assertEquals(ErrorCode.IMAP_FOLDER_NOT_FOUND, presenter.state().inbox().error().code());
+    }
+
     private final class FakeBackend implements PresentationBackend {
+        List<MailFolder> folders = new ArrayList<>();
+        public OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
+            folders.add(folder); return inbox(action, cursor);
+        }
         boolean enableAvatars;
         List<Pending<AvatarPhoto>> avatars = new ArrayList<>();
         public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {
@@ -451,6 +539,12 @@ class MailPresenterTest {
         List<Pending<MailPresentation>> contents = new ArrayList<>();
         boolean enhanceImages;
         List<Pending<MailPresentation>> images = new ArrayList<>();
+        List<java.util.function.Consumer<MailPresentation>> imageProgress = new ArrayList<>();
+        public Optional<OperationHandle<MailPresentation>> images(MailContent content,
+                java.util.function.Consumer<MailPresentation> progress) {
+            imageProgress.add(progress);
+            return images(content);
+        }
         public Optional<OperationHandle<MailPresentation>> images(MailContent content) {
             if (!enhanceImages) return Optional.empty();
             var pending = new Pending<MailPresentation>(session.version());

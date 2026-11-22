@@ -11,6 +11,9 @@ public class StartupService {
     private final AccountRepository accounts;
     private final AuthService auth;
     private final MailSendService sender;
+    private MetadataMigration metadata;
+
+    public StartupService protectMetadata(MetadataMigration migration) { this.metadata = migration; return this; }
 
     public StartupService(DatabaseMigrator migrator, LegacyImporter legacy, AccountRepository accounts,
                           AuthService auth, MailSendService sender) {
@@ -28,6 +31,8 @@ public class StartupService {
         auth.recoverAccountLifecycle(deadline);
         deadline.check();
         legacy.importAccounts(deadline);
+        deadline.check();
+        if (metadata != null) metadata.migrate(deadline);
         deadline.check();
         for (Account account : accounts.list()) {
             deadline.check();

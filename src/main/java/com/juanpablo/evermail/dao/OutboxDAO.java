@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.util.*;
 
 public class OutboxDAO {
+    private final MetadataCipher metadata;
+    public OutboxDAO() { this(null); }
+    public OutboxDAO(MetadataCipher metadata) { this.metadata = metadata; }
     @Value
     @ToString(onlyExplicitlyIncluded = true)
     public static class Row {
@@ -24,13 +27,15 @@ public class OutboxDAO {
     }
 
     public Row find(Connection c, UUID accountId, UUID id) throws SQLException {
-        return Sql.one(c, "SELECT * FROM outbox_message WHERE id_account=? AND id_outbox=?", this::map, accountId, id);
+        var scope = metadata == null ? null : metadata.account(c, accountId);
+        return Sql.one(c, "SELECT * FROM outbox_message WHERE id_account=? AND id_outbox=?", r -> map(r, scope), accountId, id);
     }
 
     public void insert(Connection c, Row row) throws SQLException {
-        Sql.update(c, "INSERT INTO outbox_message VALUES(?,?,?,?,?,?,?,?,?)", row.getId(), row.getAccountId(),
-                row.getMessageId(), row.getSubject(), row.getBodyCipher(), row.getState(),
-                row.getCreatedAt(), row.getUpdatedAt(), row.getError());
+        var scope = metadata == null ? null : metadata.account(c, row.getAccountId());
+        Sql.update(c, "INSERT INTO outbox_message(id_outbox,id_account,message_id,subject,body_cipher,state,created_at,updated_at,last_error_code,metadata_version) VALUES(?,?,?,?,?,?,?,?,?,?)", row.getId(), row.getAccountId(),
+                row.getMessageId(), scope == null ? row.getSubject() : scope.write(row.getId(), "outbox.subject", row.getSubject()), row.getBodyCipher(), row.getState(),
+                row.getCreatedAt(), row.getUpdatedAt(), row.getError(), scope == null ? 0 : 1);
     }
 
     public boolean transition(Connection c, UUID accountId, UUID id, DeliveryState expected,
@@ -40,14 +45,16 @@ public class OutboxDAO {
     }
 
     public List<Row> recoverable(Connection c, UUID accountId) throws SQLException {
+        var scope = metadata == null ? null : metadata.account(c, accountId);
         return Sql.list(c, "SELECT * FROM outbox_message WHERE id_account=? AND state IN ('SENDING','ACCEPTED')",
-                this::map, accountId);
+                r -> map(r, scope), accountId);
     }
 
-    private Row map(ResultSet rs) throws SQLException {
+    private Row map(ResultSet rs, MetadataCipher.Scope scope) throws SQLException {
         String error = rs.getString("last_error_code");
-        return new Row(UUID.fromString(rs.getString("id_outbox")), UUID.fromString(rs.getString("id_account")),
-                rs.getString("message_id"), rs.getString("subject"), rs.getString("body_cipher"),
+        UUID id = UUID.fromString(rs.getString("id_outbox"));
+        return new Row(id, UUID.fromString(rs.getString("id_account")),
+                rs.getString("message_id"), scope == null ? rs.getString("subject") : scope.read(id, "outbox.subject", rs.getString("subject"), rs.getInt("metadata_version") == 1), rs.getString("body_cipher"),
                 DeliveryState.valueOf(rs.getString("state")), Instant.ofEpochMilli(rs.getLong("created_at")),
                 Instant.ofEpochMilli(rs.getLong("updated_at")), error == null ? null : ErrorCode.valueOf(error));
     }

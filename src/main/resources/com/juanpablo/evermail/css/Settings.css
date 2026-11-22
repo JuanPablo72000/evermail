@@ -1,0 +1,13 @@
+.settings-dialog { -fx-background-color: transparent; -fx-padding: 10; -fx-font-size: 14px; }
+.settings-card {
+    -fx-background-color: #251a30; -fx-background-radius: 14;
+    -fx-border-color: rgba(159,157,200,0.28); -fx-border-radius: 14;
+    -fx-padding: 24; -fx-spacing: 22;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.24), 10, 0, 0, 2);
+}
+.settings-title { -fx-font-family: "Inter SemiBold"; -fx-font-size: 20px; -fx-text-fill: #f4f0f8; }
+.settings-detail { -fx-font-size: 13px; -fx-text-fill: #beb5c7; -fx-line-spacing: 3; }
+.settings-card .check-box { -fx-text-fill: #f4f0f8; -fx-font-size: 14px; -fx-cursor: hand; }
+.settings-card .check-box .box { -fx-background-color: #35293f; -fx-border-color: #9f9dc8; -fx-border-radius: 4; -fx-background-radius: 4; }
+.settings-card .check-box:selected .mark { -fx-background-color: #fbbf24; }
+.settings-close { -fx-font-size: 14px; -fx-padding: 8 20; }

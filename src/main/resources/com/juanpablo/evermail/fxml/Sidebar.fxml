@@ -8,10 +8,10 @@
 <HBox styleClass="sidebar-brand" minWidth="0"><FigmaImage source="8-282-imgLogoEvermail2.png" styleClass="sidebar-logo" fitHeightOnly="true"/><Label text="Evermail" styleClass="brand" minWidth="0"/></HBox>
 <VBox styleClass="nav-items" minWidth="0">
 <AnimatedButton fx:id="inboxButton" text="Bandeja de Entrada" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="inbox"/></graphic></AnimatedButton>
-<AnimatedButton fx:id="notesButton" text="Notas" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="notes"/></graphic></AnimatedButton>
-<AnimatedButton fx:id="calendarButton" text="Calendario" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="calendar"/></graphic></AnimatedButton>
 <AnimatedButton fx:id="sentButton" text="Enviados" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="send"/></graphic></AnimatedButton>
 <AnimatedButton fx:id="draftsButton" text="Borradores" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="draft"/></graphic></AnimatedButton>
+<AnimatedButton fx:id="calendarButton" text="Calendario" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="calendar"/></graphic></AnimatedButton>
+<AnimatedButton fx:id="settingsButton" text="Configuración" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="settings"/></graphic></AnimatedButton>
 </VBox><Separator/><Region minHeight="0" VBox.vgrow="ALWAYS"/>
 <VBox styleClass="profile-footer" minWidth="0">
 <HBox styleClass="profile-row" minWidth="0"><Label fx:id="accountAvatar" text="J" styleClass="avatar"/><VBox styleClass="profile-copy" minWidth="0" HBox.hgrow="ALWAYS"><Label fx:id="accountName" text="Juan Pablo" styleClass="profile-name" wrapText="true"/><Label fx:id="accountEmail" text="juanpablodev@gmail.com" styleClass="profile-email" minWidth="0" wrapText="true"/></VBox></HBox>

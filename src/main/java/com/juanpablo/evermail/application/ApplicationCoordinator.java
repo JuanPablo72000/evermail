@@ -66,6 +66,7 @@ public final class ApplicationCoordinator {
     public synchronized void prefetch(long version, List<MailHeader> headers) {
         prefetch(version, headers, false);
     }
+    public synchronized void clearPrefetch() { prefetch.clear(); }
     public synchronized void prefetch(long version, List<MailHeader> headers, boolean refreshed) {
         if (version != session.version() || session.phase() != READY) return;
         if (refreshed) prefetch.clear();
@@ -285,6 +286,10 @@ public final class ApplicationCoordinator {
             try {
                 cancellation.check();
                 result = OperationResult.success(work.run(cancellation));
+            } catch (StackOverflowError malformed) {
+                // A parser must never strand a pending operation or stop prefetch cleanup.
+                result = OperationResult.failure(new OperationError(ErrorCode.IMAP_FETCH_FAILED,
+                        "El contenido supera los límites de seguridad del lector."));
             } catch (Exception failure) {
                 result = OperationResult.failure(OperationError.from(failure));
             }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MailWindowTest {
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path preferencesDirectory;
     private final FakeBackend backend = new FakeBackend();
     private final AtomicInteger exits = new AtomicInteger();
     private MailWindow window;
@@ -36,7 +37,8 @@ class MailWindowTest {
     }
     @BeforeEach void createWindow() throws Exception {
         fx(() -> {
-            stage = new Stage(); window = new MailWindow(stage,backend,uri -> {},exits::incrementAndGet);
+            stage = new Stage(); window = new MailWindow(stage,backend,uri -> {},exits::incrementAndGet,
+                    new com.juanpablo.evermail.config.ImageSettings(preferencesDirectory.resolve("images.properties")));
             stage.setScene(new Scene(window.root(),1280,720)); window.start(); return null;
         });
     }
@@ -55,6 +57,75 @@ class MailWindowTest {
             backend.startup.complete(new StartupResult(account,StartupStatus.OFFLINE)); return null; });
         fx(() -> { backend.inbox.complete(new InboxPage(List.of(mail),null,false,true,false)); return null; });
         fx(() -> null);
+    }
+
+    @Test void settingsMenuOrderAndPersistentAutomaticImageChoice() throws Exception {
+        ready();
+        fx(() -> {
+            var navigation = (javafx.scene.layout.VBox) button("settingsButton").getParent();
+            assertEquals(List.of("inboxButton", "sentButton", "draftsButton", "calendarButton", "settingsButton"),
+                    navigation.getChildren().stream().map(Node::getId).toList());
+            assertFalse(button("settingsButton").isDisabled());
+            button("settingsButton").fire();
+            Stage dialog = settingsDialog();
+            Parent content = dialog.getScene().getRoot(); content.applyCss(); content.layout();
+            CheckBox automatic = (CheckBox) content.lookup("#automaticImagesCheckBox");
+            assertTrue(automatic.isSelected());
+            FxmlViewsTest.save(content.snapshot(null, null), "runtime-settings.png");
+            automatic.fire();
+            assertFalse(new com.juanpablo.evermail.config.ImageSettings(
+                    preferencesDirectory.resolve("images.properties")).automatic());
+            assertTrue(dialog.isShowing());
+            ((Button)content.lookup("#closeSettingsButton")).fire();
+            assertFalse(dialog.isShowing());
+            button("settingsButton").fire();
+            dialog = settingsDialog();
+            automatic = (CheckBox) dialog.getScene().lookup("#automaticImagesCheckBox");
+            assertFalse(automatic.isSelected());
+            automatic.fire();
+            assertTrue(new com.juanpablo.evermail.config.ImageSettings(
+                    preferencesDirectory.resolve("images.properties")).automatic());
+            ((Button)dialog.getScene().lookup("#closeSettingsButton")).fire();
+            return null;
+        });
+    }
+
+    @Test void sentAndDraftFoldersReuseInboxLayoutAndKeepReaderBackInTheSelectedFolder() throws Exception {
+        ready();
+        for (MailFolder folder : List.of(MailFolder.SENT, MailFolder.DRAFTS)) {
+            MailHeader item = mail.withDirection(folder.direction()).withRemoteId(new RemoteMailId(folder, folder.name(), 1, 1));
+            fx(() -> {
+                Button navigation = button(folder == MailFolder.SENT ? "sentButton" : "draftsButton");
+                assertFalse(navigation.isDisabled()); navigation.fire();
+                assertEquals(folder, backend.folder);
+                assertEquals(folder.title(), ((Label)node("folderTitle")).getText());
+                backend.inbox.complete(new InboxPage(List.of(item), null, false, false, false));
+                return null;
+            });
+            fx(() -> {
+                assertFalse(button("refreshButton").isDisabled());
+                assertTrue(button("loadMoreButton").isDisabled());
+                assertEquals(List.of(item), ((ListView<?>)node("mailList")).getItems());
+                FxmlViewsTest.save(window.root().snapshot(null, null), "runtime-" + folder.name().toLowerCase(Locale.ROOT) + ".png");
+                @SuppressWarnings("unchecked") ListView<MailHeader> list = (ListView<MailHeader>)node("mailList");
+                list.getSelectionModel().selectFirst();
+                list.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",KeyCode.ENTER,false,false,false,false));
+                backend.header.complete(item);
+                return null;
+            });
+            fx(() -> null);
+            fx(() -> {
+                button("backButton").fire();
+                assertEquals(folder.title(), ((Label)node("folderTitle")).getText());
+                assertEquals(List.of(item), ((ListView<?>)node("mailList")).getItems());
+                return null;
+            });
+        }
+    }
+
+    private Stage settingsDialog() {
+        return Window.getWindows().stream().filter(w -> w instanceof Stage s && s.getOwner() == stage
+                && s.getTitle().equals("Configuración")).map(w -> (Stage) w).findFirst().orElseThrow();
     }
 
     @Test void readerNavigationButtonsFollowSelectionAndDisableAtBoundaries() throws Exception {
@@ -289,6 +360,58 @@ class MailWindowTest {
         });
     }
 
+    @Test void discardKeepsDraftOnEscapeAndClearsOnlyAfterConfirmation() throws Exception {
+        ready();
+        fx(() -> { field("messageField").setText("Keep this draft"); button("discardButton").fire(); return null; });
+        fx(() -> {
+            Stage dialog = discardDialog();
+            Parent content = dialog.getScene().getRoot(); content.applyCss(); content.layout();
+            FxmlViewsTest.save(content.snapshot(null, null), "runtime-discard.png");
+            content.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",KeyCode.ESCAPE,false,false,false,false));
+            assertFalse(dialog.isShowing());
+            assertEquals("Keep this draft",field("messageField").getText());
+            button("discardButton").fire();
+            return null;
+        });
+        fx(() -> {
+            Stage dialog = discardDialog();
+            ((Button)dialog.getScene().lookup("#confirmDiscard")).fire();
+            assertFalse(dialog.isShowing());
+            assertEquals("",field("messageField").getText());
+            return null;
+        });
+    }
+
+    @Test void discardAfterUncertainSendPreservesWarningAndFitsText() throws Exception {
+        ready();
+        fx(() -> {
+            field("toField").setText("recipient@example.com"); field("messageField").setText("Private draft");
+            button("sendButton").fire();
+            backend.send.complete(new SendResult(backend.submission,DeliveryState.UNKNOWN,null,ErrorCode.DELIVERY_UNKNOWN));
+            return null;
+        });
+        fx(() -> { button("discardButton").fire(); return null; });
+        fx(() -> {
+            Stage dialog = discardDialog();
+            Parent content = dialog.getScene().getRoot(); content.applyCss(); content.layout();
+            Label message = (Label)content.lookup("#discardMessage");
+            assertTrue(message.getText().contains("no cancela ni revierte el envío"));
+            assertTrue(message.getHeight() >= message.prefHeight(message.getWidth()) - 1);
+            FxmlViewsTest.save(content.snapshot(null, null), "runtime-discard-uncertain.png");
+            ((Button)content.lookup("#cancelDiscard")).fire();
+            assertEquals("Private draft",field("messageField").getText());
+            assertTrue(button("sendButton").isDisabled());
+            assertEquals(1,backend.sends);
+            return null;
+        });
+    }
+
+    private Stage discardDialog() {
+        return (Stage)Window.getWindows().stream()
+                .filter(w -> w instanceof Stage s && s.getTitle().equals("Descartar correo"))
+                .findFirst().orElseThrow();
+    }
+
     @Test void logoutClearsHiddenDraftUndoHistoryAndRejectsLateReaderContent() throws Exception {
         ready();
         TextInputControl draft = fx(() -> { TextInputControl value = field("messageField"); value.replaceText(0,0,"PRIVATE_DRAFT"); return value; });
@@ -341,6 +464,10 @@ class MailWindowTest {
         void complete(T value) { result.complete(OperationResult.success(value)); }
     }
     private static final class FakeBackend implements PresentationBackend {
+        MailFolder folder;
+        public OperationHandle<InboxPage> mailbox(MailFolder value, InboxAction action, InboxCursor cursor) {
+            folder = value; return inbox(action, cursor);
+        }
         boolean enableAvatars;
         Pending<AvatarPhoto> avatar;
         public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {

@@ -1,0 +1,46 @@
+.discard-dialog {
+    -fx-background-color: transparent;
+    -fx-padding: 10;
+    -fx-font-size: 14px;
+}
+.discard-card {
+    -fx-background-color: #251a30;
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(159,157,200,0.28);
+    -fx-border-radius: 14;
+    -fx-padding: 24;
+    -fx-spacing: 22;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.24), 10, 0, 0, 2);
+}
+.discard-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 18px;
+    -fx-text-fill: #f4f0f8;
+}
+.discard-message {
+    -fx-font-size: 13px;
+    -fx-text-fill: #beb5c7;
+    -fx-line-spacing: 3;
+}
+.discard-actions .button {
+    -fx-font-size: 13px;
+    -fx-padding: 8 16;
+    -fx-border-width: 1;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-min-height: 34;
+}
+.discard-cancel {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #d5cddd;
+}
+.discard-cancel:hover { -fx-background-color: #35293f; -fx-text-fill: #f4f0f8; }
+.discard-accept {
+    -fx-background-color: #3d304b;
+    -fx-border-color: #5b4b6d;
+    -fx-text-fill: #e5daee;
+}
+.discard-accept:hover { -fx-background-color: #4d3c5f; -fx-text-fill: white; }
+.discard-actions .button:pressed { -fx-background-color: #302439; }
+.discard-actions .button:focused { -fx-border-color: #9f9dc8; }

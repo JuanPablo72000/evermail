@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import com.juanpablo.evermail.ui.AnimatedButton?>
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           stylesheets="@../css/Common.css,@../css/Discard.css" styleClass="discard-dialog" minWidth="0">
+    <VBox styleClass="discard-card" minWidth="0">
+        <VBox spacing="8" minWidth="0">
+            <Label text="¿Descartar este correo?" styleClass="discard-title" wrapText="true" minHeight="-Infinity"/>
+            <Label fx:id="discardMessage" text="Se perderá el texto que has escrito." styleClass="discard-message" wrapText="true" minHeight="-Infinity"/>
+        </VBox>
+        <FlowPane styleClass="discard-actions" alignment="CENTER_RIGHT" hgap="8" vgap="8">
+            <AnimatedButton fx:id="cancelDiscard" text="Cancelar" styleClass="button,discard-cancel"/>
+            <AnimatedButton fx:id="confirmDiscard" text="Descartar" styleClass="button,discard-accept"/>
+        </FlowPane>
+    </VBox>
+</StackPane>

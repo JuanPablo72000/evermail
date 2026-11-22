@@ -28,33 +28,46 @@ public class InboxService {
         return mails.readInbox(accountId, cursor, AppConstants.MAX_EMAILS_DISPLAYED);
     }
 
+    public InboxPage readCached(UUID accountId, MailFolder folder, InboxCursor cursor) throws EvermailException {
+        return folder == MailFolder.INBOX ? readCached(accountId, cursor)
+                : mails.readMailbox(accountId, folder, cursor, AppConstants.MAX_EMAILS_DISPLAYED);
+    }
+
     public InboxPage refresh(UUID accountId, Deadline deadline) throws EvermailException {
+        return refreshMailbox(accountId, MailFolder.INBOX, deadline);
+    }
+    public InboxPage refreshMailbox(UUID accountId, MailFolder folder, Deadline deadline) throws EvermailException {
         return coordinator.exclusive(accountId, deadline, () -> {
-            try (InboxSession session = gateway.openInbox(accountId, deadline)) {
+            try (InboxSession session = gateway.openMailbox(accountId, folder, deadline)) {
                 RemoteInboxPage page = session.fetchLatest(AppConstants.MAX_EMAILS_DISPLAYED, deadline);
                 deadline.check();
-                mails.saveInboxPage(accountId, page);
-                return readCached(accountId, null);
+                requireFolder(page, folder);
+                mails.saveMailboxPage(accountId, page, true);
+                return readCached(accountId, folder, null);
             }
         });
     }
 
     public InboxPage loadMore(UUID accountId, InboxCursor cursor, Deadline deadline) throws EvermailException {
+        return loadMore(accountId, MailFolder.INBOX, cursor, deadline);
+    }
+    public InboxPage loadMore(UUID accountId, MailFolder folder, InboxCursor cursor, Deadline deadline) throws EvermailException {
         deadline.check();
-        if (cursor == null || !cursor.getAccountId().equals(accountId)) {
+        if (cursor == null || !cursor.getAccountId().equals(accountId) || cursor.getFolder() != folder) {
             throw new MailFetchException(ErrorCode.CURSOR_INVALID, "A cursor for this account is required");
         }
-        InboxPage cached = readCached(accountId, cursor);
+        InboxPage cached = readCached(accountId, folder, cursor);
         deadline.check();
         if (!cached.isNeedsRemote()) {
             return cached;
         }
         return coordinator.exclusive(accountId, deadline, () -> {
-            try (InboxSession session = gateway.openInbox(accountId, deadline)) {
+            try (InboxSession session = gateway.openMailbox(accountId, folder, deadline)) {
                 RemoteInboxPage page = session.fetchBefore(cursor, AppConstants.MAX_EMAILS_DISPLAYED, deadline);
                 deadline.check();
+                requireFolder(page, folder);
                 mails.saveInboxPage(accountId, page);
-                return readCached(accountId, cursor);
+                return readCached(accountId, folder, cursor);
             }
         });
     }
@@ -108,7 +121,7 @@ public class InboxService {
                 throw new MailFetchException(ErrorCode.MAIL_NOT_FOUND, "Sent content is unavailable");
             }
             try (var reservation = mails.reserveDownload(mailId);
-                 InboxSession session = gateway.openInbox(accountId, deadline)) {
+                 InboxSession session = gateway.openMailbox(accountId, header.getRemoteId().getFolder(), deadline)) {
                 RemoteMailContent content = session.fetchContent(header.getRemoteId(), deadline);
                 deadline.check();
                 mails.saveContent(accountId, mailId, content, reservation);
@@ -128,6 +141,10 @@ public class InboxService {
 
     public void markRead(UUID accountId, UUID mailId) throws EvermailException {
         mails.markRead(accountId, mailId);
+    }
+
+    private static void requireFolder(RemoteInboxPage page, MailFolder folder) throws MailFetchException {
+        if (page.getFolder() != folder) throw new MailFetchException(ErrorCode.CURSOR_INVALID, "Mailbox mismatch");
     }
 
 }

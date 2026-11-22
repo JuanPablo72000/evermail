@@ -5,11 +5,38 @@
 - No crear, sobrescribir ni revertir el `.env` como parte de tareas de implementación, pruebas o configuración sin una autorización explícita posterior del usuario.
 
 
+# Actualización del 16 de noviembre de 2026: Enviados y Borradores
+
+- El usuario autorizó habilitar ambas vistas con el mismo diseño de Entrada y consultas independientes al proveedor; después pidió revisar oportunidades de reducción de RAM.
+- `MailFolder` identifica INBOX, SENT y DRAFTS. Se descubren por atributos IMAP de uso especial, con nombres exactos conocidos como alternativa; no filtrar una descarga global del buzón ni sustituir una carpeta ausente por INBOX.
+- La identidad remota y los cursores incluyen carpeta lógica, nombre remoto, UIDVALIDITY y UID, además de cuenta en la persistencia. El esquema 5 migra transaccionalmente sin descifrar ni sustituir los cuerpos y conserva envíos/estados existentes.
+- Borradores es una vista de consulta del proveedor; no incorpora edición, guardado o envío de borradores remotos. Las consultas mantienen READ_ONLY/PEEK. Actualizar invalida los cuerpos de borradores inspeccionados para evitar mostrar versiones anteriores.
+- Las tres carpetas reutilizan lista, lector, paginación y navegación. Cambiar de carpeta cancela las solicitudes visuales y descarta resultados tardíos; conserva el editor local. La precarga pendiente anterior se vacía.
+- Se mantiene la limpieza por sesión de Entrada y se añade la caché de Borradores. Enviados se conserva. Los cuerpos remotos regenerables de las tres carpetas comparten el límite de 100 y el presupuesto total de 2 GB; los enviados locales con `outbound_id` y los registros de envío quedan protegidos. No se borran originales del proveedor.
+- Guía: `docs/desarrollo/enviados-y-borradores.md`. No modificar `.env`, no generar `.exe` ni instalador. El diagnóstico de RAM usa una sesión simulada y no aplica cambios de resolución a los recursos de producción.
+
+# Seguridad implementada el 13 de noviembre de 2026
+
+- El usuario autorizó corregir los hallazgos de la auditoría y optimizar recursos. El estado y las pruebas se documentan en `docs/pruebas/correcciones-seguridad-2026-11-13.md`.
+- Decisión posterior del usuario: las imágenes externas se descargan automáticamente por defecto mediante el proxy. Configuración permite desactivar/activar esta opción y conserva la elección entre aperturas en `image-settings.properties`, junto a la base de datos. Desactivarla cancela descargas pendientes; se mantiene la carga manual por mensaje. Pasar a texto cancela las solicitudes pendientes; volver a formato permite reanudarlas solo si la opción automática está activada. Esto reemplaza el bloqueo por defecto introducido durante la auditoría.
+- El menú queda en este orden: Bandeja de Entrada, Enviados, Borradores, Calendario, Configuración. Configuración reemplaza Notas y abre un diálogo; las demás funciones aplazadas mantienen su estado anterior. Guía: `docs/desarrollo/configuracion-imagenes.md`.
+- Las conexiones IMAPS instalan un filtro acotado antes del parser de Angus, manteniendo TLS/verificación de servidor. No retirar esa protección aunque el parser de la dependencia siga aceptando entradas sin límites cuando se invoca directamente.
+- El esquema 4 cifra asuntos y metadatos de mensajes/destinatarios con migración reanudable por registros. No es cifrado completo de SQLite: la identidad de cuenta y metadatos operativos siguen visibles. Conservar enviados, claves y estados; no cambiar la política de limpieza por sesión.
+- Se mantienen los límites comprimidos y se añade presupuesto acumulado de píxeles; la validación ImageIO no crea caché de imágenes en disco. Las consultas de encabezados no deben materializar cuerpos cifrados.
+- El proxy local hermano incorpora límites por trabajador y normalización de imágenes con sharp. No se publicó en Azure. Las opciones nuevas de Azure están en `.env.example`; no editar `.env` ni `local.settings.json`. Para Linux instalar sus dependencias nativas en Linux, no publicar binarios Windows de `node_modules`.
+
 # Organización de documentación
 
 - Todas las instrucciones, preferencias y notas de contexto para agentes se mantienen en este AGENTS.md; no crear archivos de memoria/contexto en docs.
 - docs contiene únicamente documentación dirigida al usuario: guías, requisitos, diagramas y resultados de pruebas.
 - Conservar los cambios previos del usuario. No editar .env, tampoco durante pruebas.
+
+# Decisión del 10 de noviembre de 2026: persistencia para la versión .exe
+
+- La limpieza de la bandeja local y de sus marcas de visto al cerrar Evermail es temporal, propia de la etapa de pruebas, para ahorrar espacio. Actualmente se mantiene ese comportamiento; no supone borrar correos del proveedor ni reiniciar cuentas, claves o enviados.
+- Cuando se prepare la versión distribuible `.exe`, se deberá implementar y verificar la conservación de los correos descargados y sus estados locales, incluidas las marcas de visto, entre cierres y aperturas. La bandeja no deberá reiniciarse en cada ejecución. Revisar tanto la limpieza al cerrar como la limpieza al arrancar para que ninguna elimine esos datos persistentes.
+- Esta decisión reemplaza para la futura versión `.exe` la política de limpieza por sesión del 15 de octubre, reiterada el 4 de noviembre. No autoriza cambiar ahora el comportamiento ni generar un ejecutable o instalador.
+- La persistencia deberá respetar el presupuesto total de 2.000.000.000 bytes y su limpieza segura de contenido regenerable; no implica almacenamiento ilimitado. Cerrar sesión sigue siendo una acción distinta, con eliminación de los datos locales de esa cuenta según la política vigente.
 
 # Alcance vigente de la versión 1.0 — 4 de noviembre de 2026
 

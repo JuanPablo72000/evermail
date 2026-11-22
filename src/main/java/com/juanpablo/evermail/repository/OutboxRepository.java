@@ -13,18 +13,23 @@ public class OutboxRepository {
     private final AccountRepository accounts;
     private final KeyStoreService keys;
     private final SecurityUtil security;
-    private final OutboxDAO outbox = new OutboxDAO();
-    private final RecipientDAO recipients = new RecipientDAO();
-    private final MailDAO mails = new MailDAO();
+    private final OutboxDAO outbox;
+    private final RecipientDAO recipients;
+    private final MailDAO mails;
 
     public OutboxRepository(TransactionManager transactions, AccountRepository accounts, KeyStoreService keys, SecurityUtil security) {
         this.transactions = transactions;
         this.accounts = accounts;
         this.keys = keys;
         this.security = security;
+        var metadata = new MetadataCipher(security, keys);
+        outbox = new OutboxDAO(metadata);
+        recipients = new RecipientDAO(metadata);
+        mails = new MailDAO(metadata);
     }
 
     public OutboxMessage prepare(ComposeRequest request) throws EvermailException {
+        new com.juanpablo.evermail.service.ComposeService().validate(request);
         List<Recipient> normalized = EmailValidator.validateRecipients(request.getRecipients());
         OutboxMessage existing = find(request.getAccountId(), request.getSubmissionId());
         if (existing != null) {

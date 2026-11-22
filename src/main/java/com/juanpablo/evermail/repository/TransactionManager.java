@@ -186,7 +186,7 @@ public class TransactionManager implements AutoCloseable {
 
     private void discardCachedBody(UUID mailId) throws EvermailException {
         executeTransaction(connection -> {
-            Sql.update(connection, "UPDATE mail SET body_cipher=NULL,body_format=0 WHERE id_mail=? AND direction='INBOX'", mailId);
+            Sql.update(connection, "UPDATE mail SET body_cipher=NULL,body_format=0 WHERE id_mail=? AND remote_uid IS NOT NULL", mailId);
             return null;
         });
         cache.forgotten(mailId);
@@ -200,7 +200,7 @@ public class TransactionManager implements AutoCloseable {
     public synchronized void trimInboxBodies() throws EvermailException {
         try {
             Connection connection = provider.connection();
-            while (Sql.one(connection, "SELECT COUNT(*) FROM mail WHERE direction='INBOX' AND body_cipher IS NOT NULL",
+            while (Sql.one(connection, "SELECT COUNT(*) FROM mail WHERE remote_uid IS NOT NULL AND body_cipher IS NOT NULL",
                     row -> row.getLong(1)) > 100) {
                 UUID victim = cache.victim(connection, null);
                 if (victim == null) return;

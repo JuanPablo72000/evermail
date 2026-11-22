@@ -56,7 +56,8 @@ public class BackendContext implements AutoCloseable {
         inbox = new InboxService(sessions, mails, coordinator);
         sender = new MailSendService(sessions, outbox, new ComposeService(), coordinator);
         legacy = new LegacyImporter(transactions, accounts, security, keys);
-        startup = new StartupService(new DatabaseMigrator(transactions), legacy, accounts, auth, sender);
+        startup = new StartupService(new DatabaseMigrator(transactions), legacy, accounts, auth, sender)
+                .protectMetadata(new MetadataMigration(transactions, security, keys));
     }
 
     public static BackendContext create() throws EvermailException {

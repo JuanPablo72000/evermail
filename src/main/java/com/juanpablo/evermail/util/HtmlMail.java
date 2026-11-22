@@ -109,6 +109,7 @@ public final class HtmlMail {
         private final boolean preserve;
         private final Map<String, String> resolved = new HashMap<>();
         private int chars;
+        private long pixels;
         private boolean blocked;
         Resources(ImageResolver cid, ImageResolver remote, boolean preserve) { this.cid = cid; this.remote = remote; this.preserve = preserve; }
         String background(String src) throws Exception {
@@ -125,7 +126,11 @@ public final class HtmlMail {
                     if (src.regionMatches(true, 0, "cid:", 0, 4)) data = cid.resolve(src.substring(4));
                     else if (src.startsWith("data:")) data = src;
                     else if (external && remote != null) data = remote.resolve(src);
-                    resolved.put(src, InlineImages.validateDataUri(data));
+                    InlineImages.Validated image = InlineImages.inspectDataUri(data);
+                    if (image != null && image.pixels() <= AppConstants.MAX_INLINE_TOTAL_PIXELS - pixels) {
+                        pixels += image.pixels();
+                        resolved.put(src, image.uri());
+                    } else resolved.put(src, null);
                 }
                 data = resolved.get(src);
             }

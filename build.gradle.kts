@@ -33,7 +33,7 @@ application {
 }
 
 javafx {
-    version = "21.0.6"
+    version = "21.0.13"
     modules = listOf("javafx.controls", "javafx.fxml", "javafx.web")
 }
 
@@ -49,7 +49,7 @@ dependencies {
     implementation("org.eclipse.angus:jakarta.mail:2.0.3")
 
     // SQLite - local caching
-    implementation("org.xerial:sqlite-jdbc:3.47.1.0")
+    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
 
     // dotenv-java - .env loading for OAuth Client Secrets
     implementation("io.github.cdimascio:dotenv-java:3.0.2")
@@ -85,6 +85,22 @@ tasks.register<JavaExec>("verifyMailRuntime") {
 }
 
 tasks.check { dependsOn("verifyMailRuntime") }
+
+tasks.register<JavaExec>("measureUiMemory") {
+    group = "verification"
+    description = "Measures UI heap with a simulated session and compares bounded asset decoding; no accounts or network."
+    dependsOn(tasks.testClasses)
+    classpath = files()
+    mainModule.set("com.juanpablo.evermail")
+    mainClass.set("com.juanpablo.evermail.ui.UiMemoryProbe")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    minHeapSize = "32m"
+    maxHeapSize = "512m"
+    doFirst {
+        jvmArgs("--module-path", sourceSets.main.get().runtimeClasspath.asPath,
+                "--patch-module", "com.juanpablo.evermail=${files(sourceSets.test.get().output.classesDirs, sourceSets.main.get().output.resourcesDir).asPath}")
+    }
+}
 
 tasks.register<JavaExec>("diagnoseMail") {
     group = "verification"

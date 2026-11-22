@@ -25,6 +25,7 @@ public final class MailPresenter {
     private OperationError sessionError, inboxError, readerError, sendError;
     private List<MailHeader> items = List.of();
     private InboxCursor cursor;
+    private MailFolder folder = MailFolder.INBOX;
     private UUID selected;
     private MailHeader header;
     private MailPresentation content;
@@ -37,11 +38,19 @@ public final class MailPresenter {
     private final LinkedHashSet<String> avatarQueue = new LinkedHashSet<>();
     private boolean avatarPermissionRequired;
     private String loadingAvatar;
+    private boolean automaticImages = true;
+    private long imageRequest;
 
     public MailPresenter(PresentationBackend backend, Executor dispatcher, Consumer<MailViewState> listener) {
+        this(backend, dispatcher, listener, true);
+    }
+
+    public MailPresenter(PresentationBackend backend, Executor dispatcher, Consumer<MailViewState> listener,
+                         boolean automaticImages) {
         this.backend = Objects.requireNonNull(backend);
         this.dispatcher = Objects.requireNonNull(dispatcher);
         this.listener = Objects.requireNonNull(listener);
+        this.automaticImages = automaticImages;
         version = backend.session().version();
     }
 
@@ -53,7 +62,7 @@ public final class MailPresenter {
     private MailViewState snapshot() {
         return new MailViewState(disposed ? Route.CLOSED : NavigationRules.resolve(backend.session(), requested),
                 backend.session(), sessionBusy, sessionError,
-                new Inbox(items, inboxBusy, hasMore, stale, inboxError),
+                new Inbox(items, inboxBusy, hasMore, stale, inboxError, folder),
                 new Reader(selected, header, content, readerPhase, mode, readerError, running.containsKey(Slot.IMAGES)),
                 new Compose(draft, sendPhase, sendError, discardConfirmation), logoutConfirmation,
                 avatars, avatarPermissionRequired);
@@ -129,6 +138,18 @@ public final class MailPresenter {
         if (available() && !inboxBusy) beginInbox(InboxAction.CACHE);
     }
 
+    public synchronized void selectFolder(MailFolder next) {
+        if (!available()) return;
+        Objects.requireNonNull(next);
+        if (folder == next) { backToInbox(); return; }
+        cancel(Slot.INBOX); cancel(Slot.READER); cancel(Slot.IMAGES); cancel(Slot.AVATAR);
+        backend.mailboxChanged();
+        clearReader(); clearAvatars();
+        folder = next; items = List.of(); cursor = null; hasMore = false; stale = false;
+        requested = Route.INBOX;
+        beginInbox(InboxAction.CACHE);
+    }
+
     public synchronized void refreshInbox() {
         if (available() && !inboxBusy) {
             cancel(Slot.AVATAR); clearAvatars();
@@ -172,7 +193,7 @@ public final class MailPresenter {
 
     private void beginInbox(InboxAction action) {
         inboxBusy = true; inboxError = null;
-        OperationHandle<InboxPage> task = backend.inbox(action, action == InboxAction.MORE ? cursor : null);
+        OperationHandle<InboxPage> task = backend.mailbox(folder, action, action == InboxAction.MORE ? cursor : null);
         publish();
         bind(Slot.INBOX, task, result -> {
             inboxBusy = false;
@@ -234,15 +255,34 @@ public final class MailPresenter {
         header = header.withRead(true);
         items = items.stream().map(mail -> mail.getId().equals(id) ? mail.withRead(true) : mail).toList();
         publish(); // The readable body reaches JavaFX before any proxy request.
-        loadReaderImages(id);
+        if (automaticImages && mode == BodyMode.HTML) loadImages();
+    }
+
+    public synchronized boolean automaticImages() { return automaticImages; }
+
+    public synchronized void setAutomaticImages(boolean enabled) {
+        if (disposed || automaticImages == enabled) return;
+        automaticImages = enabled;
+        if (!enabled) cancel(Slot.IMAGES);
+        else if (mode == BodyMode.HTML) loadImages();
+        publish();
+    }
+
+    public synchronized void loadImages() {
+        if (!available() || selected == null || content == null || content.getDocument() == null
+                || !content.getContent().isBlockedRemoteImages()
+                || readerPhase != ReaderPhase.READY || running.containsKey(Slot.IMAGES)) return;
+        loadReaderImages(selected);
+        publish();
     }
 
     private void loadReaderImages(UUID id) {
+        long request = ++imageRequest;
         long imageVersion = version;
         long readerRevision = revisions.get(Slot.READER);
         backend.images(content.getContent(), partial -> dispatcher.execute(() -> {
             synchronized (MailPresenter.this) {
-                if (disposed || backend.session().version() != imageVersion
+                if (disposed || request != imageRequest || backend.session().version() != imageVersion
                         || !Objects.equals(selected, id) || revisions.get(Slot.READER) != readerRevision
                         || !running.containsKey(Slot.IMAGES)) return;
                 content = partial;
@@ -270,11 +310,15 @@ public final class MailPresenter {
     }
 
     public synchronized void showText() {
-        if (available() && content != null) { mode = BodyMode.TEXT; publish(); }
+        if (available() && content != null) { cancel(Slot.IMAGES); mode = BodyMode.TEXT; publish(); }
     }
 
     public synchronized void showFormatted() {
-        if (available() && content != null && content.getDocument() != null) { mode = BodyMode.HTML; publish(); }
+        if (available() && content != null && content.getDocument() != null) {
+            mode = BodyMode.HTML;
+            if (automaticImages && content.getContent().isBlockedRemoteImages()) loadImages();
+            publish();
+        }
     }
 
     public synchronized void editDraft(ComposeDraft value) {
@@ -357,6 +401,7 @@ public final class MailPresenter {
         sendPhase = SendPhase.EDITING; sendError = null; discardConfirmation = false;
     }
     private void clearAccountData() {
+        folder = MailFolder.INBOX;
         clearAvatars();
         items = List.of(); cursor = null; hasMore = false; stale = false; inboxError = null;
         inboxBusy = false; logoutConfirmation = false; requested = Route.INBOX;

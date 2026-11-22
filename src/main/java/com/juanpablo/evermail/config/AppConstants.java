@@ -8,6 +8,11 @@ public final class AppConstants {
     public static final int MAX_BODY_BYTES = 1_048_576;
     public static final int MAX_INLINE_IMAGE_BYTES = 524_288;
     public static final int MAX_INLINE_TOTAL_BYTES = 2_097_152;
+    // Up to 64 MiB of distinct RGBA image surfaces per message, apart from renderer overhead.
+    public static final long MAX_INLINE_TOTAL_PIXELS = 16_777_216L;
+    public static final int MAX_SUBJECT_CHARS = 4096;
+    public static final int MAX_NAME_CHARS = 1024;
+    public static final int MAX_RECIPIENTS = 500;
     public static final int MAX_MIME_PARTS = 256;
     public static final int MAX_HTML_NODES = 20_000;
     public static final Duration STARTUP_BUDGET = Duration.ofSeconds(5);

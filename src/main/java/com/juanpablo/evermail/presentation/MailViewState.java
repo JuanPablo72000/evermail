@@ -29,8 +29,11 @@ public record MailViewState(Route route, SessionSnapshot session, boolean sessio
         }
         return Optional.empty();
     }
-    public record Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error) {
+    public record Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error, MailFolder folder) {
         public Inbox { items = List.copyOf(items); }
+        public Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error) {
+            this(items, loading, hasMore, stale, error, MailFolder.INBOX);
+        }
         public boolean empty() { return !loading && error == null && items.isEmpty(); }
         public boolean canLoadMore() { return !loading && hasMore; }
     }

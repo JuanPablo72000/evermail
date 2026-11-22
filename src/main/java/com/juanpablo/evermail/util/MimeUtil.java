@@ -114,10 +114,13 @@ public final class MimeUtil {
                     continue;
                 }
                 for (Address raw : addresses) {
+                    if (found.size() >= com.juanpablo.evermail.config.AppConstants.MAX_RECIPIENTS)
+                        throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Recipient count exceeds limit");
                     if (raw instanceof InternetAddress address) {
                         try {
                             String normalized = EmailValidator.normalize(address.getAddress());
-                            found.putIfAbsent(normalized, new Recipient(normalized, normalized, address.getPersonal(), roles[i]));
+                            found.putIfAbsent(normalized, new Recipient(normalized, normalized,
+                                    boundedHeader(address.getPersonal(), com.juanpablo.evermail.config.AppConstants.MAX_NAME_CHARS), roles[i]));
                         } catch (Exception ignored) {
                             // A malformed remote recipient must not hide an otherwise readable message.
                         }
@@ -128,5 +131,11 @@ public final class MimeUtil {
         } catch (MessagingException e) {
             throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Cannot decode recipients", e);
         }
+    }
+
+    public static String boundedHeader(String value, int maximum) {
+        if (value == null || value.length() <= maximum) return value;
+        int end = Character.isHighSurrogate(value.charAt(maximum - 1)) ? maximum - 1 : maximum;
+        return value.substring(0, end);
     }
 }

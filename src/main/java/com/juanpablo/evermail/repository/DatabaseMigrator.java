@@ -1,23 +1,22 @@
 package com.juanpablo.evermail.repository;
 
 import com.juanpablo.evermail.exception.*;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 public class DatabaseMigrator {
     private final TransactionManager transactions;
-    private static final int VERSION = 3;
+    private static final int VERSION = 5;
 
     public DatabaseMigrator(TransactionManager transactions) {
         this.transactions = transactions;
     }
 
     public void migrate() throws EvermailException {
-        try (var stream = getClass().getResourceAsStream("/db/schema.sql")) {
-            if (stream == null) {
-                throw new IllegalStateException("Missing schema");
-            }
-            String schema = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        try {
             transactions.write(connection -> {
                 try (var statement = connection.createStatement()) {
                     int version;
@@ -33,6 +32,15 @@ public class DatabaseMigrator {
                     }
                     if (version == 1) {
                         statement.execute("ALTER TABLE mail ADD COLUMN body_format INTEGER NOT NULL DEFAULT 0 CHECK (body_format IN (0, 1))");
+                    }
+                    if (version >= 1 && version < 4) {
+                        for (String table : List.of("mail", "outbox_message")) {
+                            boolean hasMetadataVersion = false;
+                            try (var columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+                                while (columns.next()) hasMetadataVersion |= "metadata_version".equals(columns.getString("name"));
+                            }
+                            if (!hasMetadataVersion) statement.execute("ALTER TABLE " + table + " ADD COLUMN metadata_version INTEGER NOT NULL DEFAULT 0 CHECK (metadata_version IN (0, 1))");
+                        }
                     }
                     boolean legacy = false;
                     try (var result = statement.executeQuery("PRAGMA table_info(account)")) {
@@ -54,11 +62,10 @@ public class DatabaseMigrator {
                             }
                         }
                     }
-                    for (String sql : schema.split(";")) {
-                        if (!sql.isBlank()) {
-                            statement.execute(sql);
-                        }
+                    if (!legacy && version >= 1 && version < 5) {
+                        executeScript(statement, "/db/migrate-mailbox-v5.sql");
                     }
+                    executeScript(statement, "/db/schema.sql");
                     statement.execute("PRAGMA user_version=" + VERSION);
                 }
                 return null;
@@ -67,6 +74,16 @@ public class DatabaseMigrator {
             throw e;
         } catch (Exception e) {
             throw new DatabaseException(ErrorCode.DB_MIGRATION_FAILED, "Database migration failed", e);
+        }
+    }
+
+    private static void executeScript(Statement statement, String resource) throws IOException, SQLException {
+        try (var stream = DatabaseMigrator.class.getResourceAsStream(resource)) {
+            if (stream == null) throw new IOException("Missing SQL resource " + resource);
+            String script = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            for (String sql : script.split(";")) {
+                if (!sql.isBlank()) statement.execute(sql);
+            }
         }
     }
 }

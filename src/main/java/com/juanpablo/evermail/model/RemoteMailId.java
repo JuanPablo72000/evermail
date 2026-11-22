@@ -10,6 +10,16 @@ import java.util.UUID;
 @With
 @ToString(onlyExplicitlyIncluded = true)
 public class RemoteMailId {
+    MailFolder folder;
+    String mailboxName;
     long uidValidity;
     long uid;
+
+    public RemoteMailId(long uidValidity, long uid) { this(MailFolder.INBOX, "INBOX", uidValidity, uid); }
+    public RemoteMailId(MailFolder folder, String mailboxName, long uidValidity, long uid) {
+        this.folder = java.util.Objects.requireNonNull(folder);
+        this.mailboxName = java.util.Objects.requireNonNull(mailboxName);
+        this.uidValidity = uidValidity;
+        this.uid = uid;
+    }
 }

@@ -1,6 +1,7 @@
 package com.juanpablo.evermail.ui;
 
 import com.juanpablo.evermail.application.*;
+import com.juanpablo.evermail.config.ImageSettings;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.navigation.NavigationRules.Route;
 import com.juanpablo.evermail.presentation.*;
@@ -36,8 +37,10 @@ public final class MailWindow {
     private final ListView<MailHeader> list;
     private final SafeMailBody body;
     private final MailPresenter presenter;
+    private final ImageSettings imageSettings;
     private MailViewState state;
     private Stage confirmation;
+    private Stage settingsDialog;
     private boolean rendering, closing, suppressDialogClose;
     private long version = -1;
     private Route route;
@@ -46,8 +49,10 @@ public final class MailWindow {
     private String bannerKey = "", dismissedBannerKey;
     private boolean draftHadContent;
 
-    public MailWindow(Stage stage, PresentationBackend backend, Consumer<URI> browser, Runnable exit) {
+    public MailWindow(Stage stage, PresentationBackend backend, Consumer<URI> browser, Runnable exit,
+                      ImageSettings imageSettings) {
         this.stage = stage; this.browser = browser; this.exit = exit;
+        this.imageSettings = Objects.requireNonNull(imageSettings);
         root.getStylesheets().add(getClass().getResource("/com/juanpablo/evermail/css/Common.css").toExternalForm());
         root.getStyleClass().add("evermail-view");
         status.setWrapText(true); status.setMaxWidth(700);
@@ -71,7 +76,7 @@ public final class MailWindow {
         ((StackPane)reader.node("bodyHost")).getChildren().setAll(body);
         @SuppressWarnings("unchecked") ListView<MailHeader> inbox = (ListView<MailHeader>) main.node("mailList");
         list = inbox; list.setCellFactory(v -> new MailCell(email -> displayedAvatars.get(email), this::requestAvatar));
-        presenter = new MailPresenter(backend, Platform::runLater, this::render);
+        presenter = new MailPresenter(backend, Platform::runLater, this::render, imageSettings.automatic());
         wire();
         wipePrivateViews();
         render(presenter.state());
@@ -109,10 +114,17 @@ public final class MailWindow {
         reader.button("nextButton").setOnAction(e -> presenter.nextMail());
         reader.button("textButton").setOnAction(e -> presenter.showText());
         reader.button("formattedButton").setOnAction(e -> presenter.showFormatted());
+        reader.button("loadImagesButton").setOnAction(e -> presenter.loadImages());
+        limitInput(main.field("subjectField"), com.juanpablo.evermail.config.AppConstants.MAX_SUBJECT_CHARS);
+        limitInput(main.field("messageField"), com.juanpablo.evermail.config.AppConstants.MAX_BODY_BYTES);
+        for (String id : List.of("toField", "ccField", "bccField")) limitInput(main.field(id), 128_000);
         for (View view : List.of(main,reader)) {
             view.button("logoutButton").setOnAction(e -> presenter.requestLogout());
-            view.button("inboxButton").setOnAction(e -> presenter.backToInbox());
-            for (String id : List.of("notesButton","calendarButton","sentButton","draftsButton")) future(view.node(id));
+            view.button("inboxButton").setOnAction(e -> presenter.selectFolder(MailFolder.INBOX));
+            view.button("sentButton").setOnAction(e -> presenter.selectFolder(MailFolder.SENT));
+            view.button("draftsButton").setOnAction(e -> presenter.selectFolder(MailFolder.DRAFTS));
+            view.button("settingsButton").setOnAction(e -> showSettings());
+            future(view.node("calendarButton"));
         }
         for (String id : List.of("replyButton","forwardButton","deleteButton","archiveButton")) future(reader.node(id));
         future(main.node("searchField"));
@@ -120,6 +132,9 @@ public final class MailWindow {
     private void openSelected() {
         MailHeader selected = list.getSelectionModel().getSelectedItem();
         if (selected != null) presenter.openMail(selected.getId());
+    }
+    private static void limitInput(TextInputControl field, int maximum) {
+        field.setTextFormatter(new TextFormatter<>(change -> change.getControlNewText().length() <= maximum ? change : null));
     }
     private static void future(Node control) {
         control.setDisable(true);
@@ -131,7 +146,7 @@ public final class MailWindow {
         rendering = true;
         try {
             state = next;
-            if (version != next.session().version()) { wipePrivateViews(); dismissConfirmation(); version = next.session().version(); }
+            if (version != next.session().version()) { wipePrivateViews(); dismissConfirmation(); dismissSettings(); version = next.session().version(); }
             boolean privateView = next.session().hasSession();
             if (!privateView) wipePrivateViews();
             if (route != next.route()) {
@@ -196,6 +211,15 @@ public final class MailWindow {
         main.field("fromField").setText(account.getEmail());
     }
     private void renderInbox(Inbox inbox) {
+        main.label("folderTitle").setText(inbox.folder().title());
+        list.setAccessibleText(inbox.folder().title() + ". Abre un correo con doble clic o Enter.");
+        for (View view : List.of(main, reader)) {
+            for (MailFolder folder : MailFolder.values()) {
+                String id = switch (folder) { case INBOX -> "inboxButton"; case SENT -> "sentButton"; case DRAFTS -> "draftsButton"; };
+                view.button(id).pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("selected"), inbox.folder() == folder);
+                view.button(id).setDisable(state.sessionBusy());
+            }
+        }
         if (!displayed.equals(inbox.items())) {
             UUID selected = list.getSelectionModel().getSelectedItem() == null ? null : list.getSelectionModel().getSelectedItem().getId();
             displayed = inbox.items(); list.getItems().setAll(displayed);
@@ -254,11 +278,16 @@ public final class MailWindow {
         reader.label("recipients").setText(data.content() == null ? "" : "Para: " + data.content().getContent().getRecipients().stream().map(Recipient::getEmail).collect(java.util.stream.Collectors.joining(", ")));
         reader.button("formattedButton").setDisable(!data.hasHtml());
         reader.button("textButton").setDisable(data.content() == null);
+        visible(reader.button("loadImagesButton"), data.hasHtml() && data.content().getContent().isBlockedRemoteImages()
+                && !data.imagesLoading());
+        reader.button("loadImagesButton").setDisable(data.imagesLoading());
         String message = data.error() != null ? data.error().message()
                 : data.phase() == ReaderPhase.HEADER_LOADING ? "Cargando encabezado…"
                 : data.phase() == ReaderPhase.CONTENT_LOADING ? "Cargando contenido…"
                 : data.imagesLoading() ? "Cargando imágenes… Ya puedes leer el correo."
-                : data.content() != null && data.content().getContent().isBlockedRemoteImages() ? "Algunas imágenes no están disponibles. Comprueba la conexión y la configuración del proxy." : "";
+                : data.content() != null && data.content().getContent().isBlockedRemoteImages()
+                ? presenter.automaticImages() ? "Algunas imágenes externas no están disponibles."
+                : "La descarga automática está desactivada. Puedes cargar las imágenes de este correo." : "";
         readerStatus.setText(message); visible(readerStatus,!message.isEmpty());
         body.show(data.content(),data.mode());
     }
@@ -294,34 +323,66 @@ public final class MailWindow {
             view.button("confirmLogoutButton").setOnAction(e -> { dismissConfirmation(); presenter.confirmLogout(); });
             dialog.setOnCloseRequest(e -> { e.consume(); dismissConfirmation(); presenter.cancelLogout(); });
         } else if (state.compose().discardConfirmation()) {
-            Label message = new Label(state.compose().phase() == SendPhase.UNKNOWN || state.compose().phase() == SendPhase.ACCEPTED
-                    ? "El correo puede haber sido aceptado. Descartar el texto no cancela ni revierte el envío. ¿Descartar?"
-                    : "¿Descartar el texto de este correo?");
-            message.setWrapText(true);
-            Button cancel = new AnimatedButton(), accept = new AnimatedButton();
-            cancel.setText("Cancelar"); accept.setText("Descartar"); accept.setId("confirmDiscard");
-            VBox content = new VBox(18,message,new FlowPane(12,8,cancel,accept)); content.getStyleClass().add("confirmation-content");
-            Stage dialog = dialog("Descartar correo",content,460,220);
+            View view = load("Discard-Dialog.fxml");
+            if (state.compose().phase() == SendPhase.UNKNOWN || state.compose().phase() == SendPhase.ACCEPTED) {
+                view.label("discardMessage").setText("El correo puede haber sido aceptado. Descartar el texto no cancela ni revierte el envío.");
+            }
+            Button cancel = view.button("cancelDiscard"), accept = view.button("confirmDiscard");
+            Stage dialog = dialog("Descartar correo",view.root,420,-1,true);
             cancel.setOnAction(e -> { dismissConfirmation(); presenter.cancelDiscard(); });
+            cancel.setCancelButton(true);
+            cancel.requestFocus();
             accept.setOnAction(e -> { dismissConfirmation(); presenter.confirmDiscard(); resetRecipients(); });
             dialog.setOnCloseRequest(e -> { e.consume(); dismissConfirmation(); presenter.cancelDiscard(); });
         }
     }
-    private Stage dialog(String title, Parent content, double width, double height) {
-        return dialog(title, content, width, height, false);
+    private void showSettings() {
+        if (closing || !state.session().hasSession()) return;
+        if (settingsDialog != null) { settingsDialog.toFront(); return; }
+        View view = load("Settings-Dialog.fxml");
+        CheckBox automatic = (CheckBox) view.node("automaticImagesCheckBox");
+        automatic.setSelected(imageSettings.automatic());
+        automatic.setOnAction(event -> {
+            try {
+                imageSettings.save(automatic.isSelected());
+                presenter.setAutomaticImages(imageSettings.automatic());
+                view.label("settingsStatus").setText(imageSettings.automatic()
+                        ? "Guardado. Las imágenes se descargarán automáticamente."
+                        : "Guardado. Las nuevas descargas requerirán tu autorización; las imágenes ya cargadas se conservan.");
+            } catch (IOException failure) {
+                automatic.setSelected(imageSettings.automatic());
+                view.label("settingsStatus").setText("No se pudo guardar el cambio. Se conserva la configuración anterior.");
+            }
+            if (settingsDialog != null) settingsDialog.sizeToScene();
+        });
+        settingsDialog = dialog("Configuración", view.root, 480, -1, true, false);
+        settingsDialog.setOnHidden(event -> settingsDialog = null);
+        view.button("closeSettingsButton").setCancelButton(true);
+        view.button("closeSettingsButton").setOnAction(event -> dismissSettings());
     }
+
+    private void dismissSettings() {
+        if (settingsDialog != null) { settingsDialog.close(); settingsDialog = null; }
+    }
+
     private Stage dialog(String title, Parent content, double width, double height, boolean transparent) {
+        return dialog(title, content, width, height, transparent, true);
+    }
+
+    private Stage dialog(String title, Parent content, double width, double height, boolean transparent, boolean isConfirmation) {
         Stage dialog = new Stage(); dialog.initOwner(stage); dialog.initModality(Modality.WINDOW_MODAL);
         WindowAppearance.install(dialog);
         if (transparent) { dialog.initStyle(StageStyle.TRANSPARENT); dialog.setResizable(false); }
-        dialog.setTitle(title); dialog.setMinWidth(360); dialog.setMinHeight(220);
+        dialog.setTitle(title); dialog.setMinWidth(360); dialog.setMinHeight(height < 0 ? 0 : 220);
         var screens = Screen.getScreensForRectangle(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight());
         var bounds = (screens.isEmpty() ? Screen.getPrimary() : screens.getFirst()).getVisualBounds();
         Scene scene = new Scene(content,Math.min(width, bounds.getWidth() - 40),Math.min(height, bounds.getHeight() - 90));
         if (transparent) scene.setFill(javafx.scene.paint.Color.TRANSPARENT);
         scene.getStylesheets().add(root.getStylesheets().getFirst());
-        dialog.setScene(scene); confirmation = dialog;
+        dialog.setScene(scene);
+        if (isConfirmation) confirmation = dialog;
         dialog.setOnHidden(e -> {
+            if (!isConfirmation) return;
             if (suppressDialogClose || closing) return;
             confirmation = null;
             if (state.logoutConfirmation()) presenter.cancelLogout();
@@ -350,7 +411,7 @@ public final class MailWindow {
 
     public CompletionStage<OperationResult<Void>> close() {
         if (closing) return presenter.closeAsync();
-        closing = true; dismissConfirmation(); wipePrivateViews();
+        closing = true; dismissConfirmation(); dismissSettings(); wipePrivateViews();
         root.setCenter(loading.root); banner.setDisable(true);
         loading.label("loadingMessage").setText("Cerrando Evermail…");
         loading.label("loadingDetail").setText("Esperando a que terminen las operaciones y se liberen los recursos.");

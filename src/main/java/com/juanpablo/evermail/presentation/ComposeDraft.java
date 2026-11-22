@@ -25,8 +25,10 @@ public record ComposeDraft(String to, String cc, String bcc, String subject, Str
 
     private static void add(List<Recipient> recipients, String input, RecipientType type) {
         // Bare addresses separated by commas or semicolons; validation stays in ComposeService.
-        for (String value : input.split("[,;]")) {
+        // Bound split allocations even if an embedding bypasses the JavaFX field limits.
+        for (String value : input.split("[,;]", com.juanpablo.evermail.config.AppConstants.MAX_RECIPIENTS + 2)) {
             if (!value.isBlank()) recipients.add(new Recipient(value.strip(), value.strip(), null, type));
+            if (recipients.size() > com.juanpablo.evermail.config.AppConstants.MAX_RECIPIENTS) return;
         }
     }
 

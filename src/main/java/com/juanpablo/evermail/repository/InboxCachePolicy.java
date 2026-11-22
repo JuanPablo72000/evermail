@@ -5,7 +5,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
 
-/** Only inbox bodies are disposable. Headers, accounts, sent mail and outbox are never victims. */
+/** Only downloaded provider bodies are disposable. Local sent records, headers and outbox stay intact. */
 final class InboxCachePolicy {
     private final Map<UUID, Long> access = new HashMap<>();
     private final Map<UUID, Integer> downloads = new HashMap<>();
@@ -25,10 +25,10 @@ final class InboxCachePolicy {
         List<Candidate> candidates = Sql.list(connection, """
                 SELECT m.id_mail, m.id_mail IN (
                     SELECT recent.id_mail FROM mail recent
-                    WHERE recent.id_account=m.id_account AND recent.direction='INBOX'
+                    WHERE recent.id_account=m.id_account AND recent.remote_uid IS NOT NULL AND recent.direction=m.direction
                     ORDER BY recent.remote_uid DESC LIMIT 50) AS recent
                 FROM mail m
-                WHERE m.direction='INBOX' AND m.body_cipher IS NOT NULL
+                WHERE m.remote_uid IS NOT NULL AND m.body_cipher IS NOT NULL
                 ORDER BY m.occurred_at,m.remote_uid
                 """, row -> new Candidate(UUID.fromString(row.getString(1)), row.getBoolean(2)));
         return candidates.stream()

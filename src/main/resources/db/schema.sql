@@ -30,12 +30,15 @@ CREATE TABLE IF NOT EXISTS avatar_cache (
 );
 
 CREATE TABLE IF NOT EXISTS inbox_state (
-    id_account TEXT PRIMARY KEY REFERENCES account(id_account) ON DELETE CASCADE,
+    id_account TEXT NOT NULL REFERENCES account(id_account) ON DELETE CASCADE,
     uid_validity INTEGER NOT NULL CHECK (uid_validity > 0),
     oldest_fetched_uid INTEGER,
     newest_fetched_uid INTEGER,
     has_more INTEGER NOT NULL CHECK (has_more IN (0, 1)),
-    last_synced_at INTEGER
+    last_synced_at INTEGER,
+    folder TEXT NOT NULL DEFAULT 'INBOX' CHECK (folder IN ('INBOX', 'SENT', 'DRAFTS')),
+    mailbox_name TEXT NOT NULL DEFAULT 'INBOX',
+    PRIMARY KEY (id_account, folder)
 );
 
 CREATE TABLE IF NOT EXISTS outbox_message (
@@ -48,12 +51,13 @@ CREATE TABLE IF NOT EXISTS outbox_message (
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     last_error_code TEXT
+    ,metadata_version INTEGER NOT NULL DEFAULT 0 CHECK (metadata_version IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS mail (
     id_mail TEXT PRIMARY KEY,
     id_account TEXT NOT NULL REFERENCES account(id_account) ON DELETE CASCADE,
-    direction TEXT NOT NULL CHECK (direction IN ('INBOX', 'SENT')),
+    direction TEXT NOT NULL CHECK (direction IN ('INBOX', 'SENT', 'DRAFTS')),
     remote_uid INTEGER,
     uid_validity INTEGER,
     message_id TEXT,
@@ -64,22 +68,27 @@ CREATE TABLE IF NOT EXISTS mail (
     occurred_at INTEGER NOT NULL,
     body_cipher TEXT,
     body_format INTEGER NOT NULL DEFAULT 0 CHECK (body_format IN (0, 1)),
+    metadata_version INTEGER NOT NULL DEFAULT 0 CHECK (metadata_version IN (0, 1)),
     is_read INTEGER NOT NULL CHECK (is_read IN (0, 1)),
+    mailbox_name TEXT NOT NULL DEFAULT 'INBOX',
     CHECK (
-        (direction = 'INBOX' AND remote_uid > 0 AND uid_validity > 0 AND outbound_id IS NULL)
+        (remote_uid IS NOT NULL AND remote_uid > 0 AND uid_validity IS NOT NULL AND uid_validity > 0 AND outbound_id IS NULL)
         OR (direction = 'SENT' AND remote_uid IS NULL AND uid_validity IS NULL AND outbound_id IS NOT NULL)
     )
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_mail_remote
-    ON mail (id_account, uid_validity, remote_uid)
-    WHERE direction = 'INBOX';
+    ON mail (id_account, direction, mailbox_name, uid_validity, remote_uid)
+    WHERE remote_uid IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_mail_page
     ON mail (id_account, direction, remote_uid DESC);
 
 CREATE INDEX IF NOT EXISTS idx_outbox_recovery
     ON outbox_message (id_account, state, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_mail_metadata_pending ON mail(id_mail) WHERE metadata_version=0;
+CREATE INDEX IF NOT EXISTS idx_outbox_metadata_pending ON outbox_message(id_outbox) WHERE metadata_version=0;
 
 CREATE TABLE IF NOT EXISTS mail_recipient (
     id_mail TEXT NOT NULL REFERENCES mail(id_mail) ON DELETE CASCADE,

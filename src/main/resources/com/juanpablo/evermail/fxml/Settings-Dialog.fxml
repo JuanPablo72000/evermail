@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import com.juanpablo.evermail.ui.AnimatedButton?>
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           stylesheets="@../css/Common.css,@../css/Settings.css" styleClass="settings-dialog" minWidth="0">
+    <VBox styleClass="settings-card" minWidth="0">
+        <Label text="Configuración" styleClass="settings-title" wrapText="true" minHeight="-Infinity"/>
+        <VBox spacing="12" minWidth="0">
+            <CheckBox fx:id="automaticImagesCheckBox" text="Descargar imágenes externas automáticamente" wrapText="true" maxWidth="Infinity" minHeight="-Infinity"/>
+            <Label text="Las imágenes se descargan mediante el proxy. El remitente puede saber que abriste el correo mediante imágenes de seguimiento." styleClass="settings-detail" wrapText="true" minHeight="-Infinity"/>
+            <Label fx:id="settingsStatus" text="El cambio se guarda automáticamente para las próximas aperturas de Evermail." styleClass="settings-detail" wrapText="true" minHeight="-Infinity"/>
+        </VBox>
+        <HBox alignment="CENTER_RIGHT"><AnimatedButton fx:id="closeSettingsButton" text="Listo" styleClass="button,settings-close"/></HBox>
+    </VBox>
+</StackPane>

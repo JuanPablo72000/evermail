@@ -21,7 +21,9 @@ public class App extends Application {
         String preview = getParameters().getNamed().get("preview");
         if (preview == null) {
             window = new MailWindow(stage, new CoordinatedPresentationBackend(new ApplicationCoordinator()),
-                    uri -> getHostServices().showDocument(uri.toString()), Platform::exit);
+                    uri -> getHostServices().showDocument(uri.toString()), Platform::exit,
+                    new com.juanpablo.evermail.config.ImageSettings(
+                            com.juanpablo.evermail.config.StorageConfig.databasePath().resolveSibling("image-settings.properties")));
             Platform.setImplicitExit(false);
             stage.setScene(new Scene(window.root(), 1280, 720));
             stage.setTitle("Evermail"); stage.setMinWidth(360); stage.setMinHeight(360);

@@ -25,6 +25,8 @@ public record OperationError(ErrorCode code, String message) {
             case LOCAL_SAVE_PENDING -> "El guardado local está pendiente. No vuelvas a enviar el correo.";
             case SESSION_UNAVAILABLE -> "La sesión no está disponible para esta operación.";
             case MAIL_NOT_FOUND -> "El correo ya no está disponible.";
+            case IMAP_FOLDER_NOT_FOUND -> "El proveedor no expone una carpeta identificable para esta vista. Comprueba su disponibilidad por IMAP.";
+            case CURSOR_INVALID -> "La carpeta cambió en el proveedor. Pulsa Actualizar para volver a cargarla.";
             case STORAGE_LIMIT_REACHED -> "No hay espacio suficiente dentro del límite de 2 GB de Evermail o en el disco. No se guardaron datos nuevos. Libera espacio y vuelve a intentarlo.";
             case DB_CONNECTION_FAILED, DB_QUERY_FAILED, DB_MIGRATION_FAILED,
                     CRYPTO_OPERATION_FAILED, KEY_NOT_FOUND -> "No se pudo acceder al almacenamiento local.";

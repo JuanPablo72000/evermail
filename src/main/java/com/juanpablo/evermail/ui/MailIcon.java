@@ -24,6 +24,24 @@ public final class MailIcon extends StackPane {
     }
     public void setKind(String value) {
         kind = value;
+        if (value.equals("settings")) {
+            var outline = new javafx.scene.shape.Polygon();
+            for (int i = 0; i < 32; i++) {
+                double angle = Math.PI * 2 * i / 32;
+                double radius = i % 4 < 2 ? 12 : 9;
+                outline.getPoints().addAll(radius * Math.cos(angle), radius * Math.sin(angle));
+            }
+            var center = new javafx.scene.shape.Circle(0, 0, 4);
+            for (javafx.scene.shape.Shape shape : java.util.List.of(outline, center)) {
+                shape.setFill(javafx.scene.paint.Color.TRANSPARENT);
+                shape.setStroke(javafx.scene.paint.Color.web("#a7a7a7"));
+                shape.setStrokeWidth(1.3);
+                shape.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+            }
+            getChildren().setAll(new javafx.scene.Group(outline, center));
+            return;
+        }
+        getChildren().setAll(image);
         String file = switch (value) {
             case "notes" -> "8-282-imgNotas";
             case "calendar" -> "8-282-imgCalendario";

@@ -9,6 +9,8 @@ import java.util.List;
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class RemoteInboxPage {
+    MailFolder folder;
+    String mailboxName;
     long uidValidity;
     long lowerUid;
     long upperUid;
@@ -16,6 +18,13 @@ public class RemoteInboxPage {
     boolean hasMore;
 
     public RemoteInboxPage(long uidValidity, long lowerUid, long upperUid, List<RemoteMessage> messages, boolean hasMore) {
+        this(MailFolder.INBOX, "INBOX", uidValidity, lowerUid, upperUid, messages, hasMore);
+    }
+
+    public RemoteInboxPage(MailFolder folder, String mailboxName, long uidValidity, long lowerUid, long upperUid,
+                           List<RemoteMessage> messages, boolean hasMore) {
+        this.folder = java.util.Objects.requireNonNull(folder);
+        this.mailboxName = java.util.Objects.requireNonNull(mailboxName);
         this.uidValidity = uidValidity;
         this.lowerUid = lowerUid;
         this.upperUid = upperUid;

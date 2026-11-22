@@ -200,7 +200,7 @@ public class OAuthClient implements OAuthGateway {
             HttpRequest request = HttpRequest.newBuilder(URI.create(config.getProvider().getTokenEndpoint()))
                     .timeout(deadline.remaining()).header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form(parameters))).build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = http.send(request, com.juanpablo.evermail.util.LimitedHttpBody.text(262_144));
             if (response.statusCode() != 200) {
                 boolean rejected = false;
                 try {
@@ -225,7 +225,7 @@ public class OAuthClient implements OAuthGateway {
     private JsonObject getJson(URI uri, Deadline deadline) throws EvermailException {
         try {
             HttpResponse<String> response = http.send(HttpRequest.newBuilder(uri).timeout(deadline.remaining()).GET().build(),
-                    HttpResponse.BodyHandlers.ofString());
+                    com.juanpablo.evermail.util.LimitedHttpBody.text(1_048_576));
             if (response.statusCode() != 200) {
                 throw new IllegalStateException();
             }

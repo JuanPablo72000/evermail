@@ -10,22 +10,33 @@ import java.util.concurrent.CompletionStage;
 public final class CoordinatedPresentationBackend implements PresentationBackend {
     private final ApplicationCoordinator coordinator;
     private final MailPresentationService presentations = new MailPresentationService();
+    private final java.util.concurrent.atomic.AtomicLong mailboxRevision = new java.util.concurrent.atomic.AtomicLong();
     public CoordinatedPresentationBackend(ApplicationCoordinator coordinator) { this.coordinator = Objects.requireNonNull(coordinator); }
     public SessionSnapshot session() { return coordinator.session(); }
     public OperationHandle<StartupResult> start() { return coordinator.start(); }
     public OperationHandle<Account> login(OAuthProvider provider) { return coordinator.login(provider); }
     public OperationHandle<Void> logout() { return coordinator.logout(); }
     public OperationHandle<InboxPage> inbox(InboxAction action, InboxCursor cursor) {
+        return mailbox(MailFolder.INBOX, action, cursor);
+    }
+    public synchronized void mailboxChanged() { mailboxRevision.incrementAndGet(); coordinator.clearPrefetch(); }
+    public OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
         long version = session().version();
+        long revision = mailboxRevision.get();
         return coordinator.submit(AppConstants.INBOX_BUDGET, (b, a, d) -> {
             d.check();
             InboxPage page = switch (action) {
-                case CACHE -> b.inbox().readCached(a.getId(), cursor);
-                case REFRESH -> b.inbox().refresh(a.getId(), d);
-                case MORE -> b.inbox().loadMore(a.getId(), cursor, d);
+                case CACHE -> b.inbox().readCached(a.getId(), folder, cursor);
+                case REFRESH -> folder == MailFolder.INBOX ? b.inbox().refresh(a.getId(), d)
+                        : b.inbox().refreshMailbox(a.getId(), folder, d);
+                case MORE -> folder == MailFolder.INBOX ? b.inbox().loadMore(a.getId(), cursor, d)
+                        : b.inbox().loadMore(a.getId(), folder, cursor, d);
             };
             d.check();
-            if (action != InboxAction.CACHE) coordinator.prefetch(version, page.getItems(), action == InboxAction.REFRESH);
+            synchronized (this) {
+                if (action != InboxAction.CACHE && mailboxRevision.get() == revision)
+                    coordinator.prefetch(version, page.getItems(), action == InboxAction.REFRESH);
+            }
             return page;
         });
     }

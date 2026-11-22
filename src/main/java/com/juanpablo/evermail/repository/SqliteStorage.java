@@ -14,6 +14,8 @@ final class SqliteStorage {
         try (var statement = connection.createStatement()) {
             statement.execute("PRAGMA journal_mode=DELETE");
             statement.execute("PRAGMA temp_store=MEMORY");
+            statement.execute("PRAGMA secure_delete=ON");
+            statement.execute("PRAGMA cache_size=-4096");
             statement.execute("PRAGMA synchronous=FULL");
             statement.execute("PRAGMA auto_vacuum=FULL");
         }

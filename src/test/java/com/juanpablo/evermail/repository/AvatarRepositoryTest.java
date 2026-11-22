@@ -57,6 +57,6 @@ class AvatarRepositoryTest extends BackendFixture {
         });
         new DatabaseMigrator(transactions).migrate();
         assertEquals(1, count("account")); assertEquals(3, count("mail")); assertEquals(0, count("avatar_cache"));
-        assertEquals(3, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", row -> row.getInt(1))));
+        assertEquals(5, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", row -> row.getInt(1))));
     }
 }
