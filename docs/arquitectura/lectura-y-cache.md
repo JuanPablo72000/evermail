@@ -24,7 +24,8 @@ sequenceDiagram
     C->>I: loadContent
     I->>R: readContent
     alt cuerpo no disponible
-        I->>M: fetchContent por UID
+        I->>R: reserveDownload
+        I->>M: openMailbox y fetchContent por nombre, UIDVALIDITY y UID
         M-->>I: RemoteMailContent saneado
         I->>R: saveContent cifrado
     else cuerpo reutilizable
@@ -35,11 +36,13 @@ sequenceDiagram
     A->>I: markRead local
     A-->>P: MailPresentation inicial
     P-->>V: estado aplicado por MailWindow
+    opt HTML con carga automática o autorización manual
     P->>A: images y callback de progreso
     A->>C: present en trabajador separado
     C->>H: prepare con avances
     H-->>P: presentaciones progresivas mediante callback
     P-->>V: actualizar DOM si sigue vigente
+    end
 ```
 
 El esquema abrevia la vuelta de los resultados a través de los futuros; el repositorio no llama directamente al presentador. El marcado local ocurre después de preparar el primer contenido y antes de devolverlo: no confirma que el usuario lo haya leído ni cambia `SEEN` en el proveedor.
@@ -56,7 +59,7 @@ Las imágenes raster se validan por formato, tamaño y dimensiones. JavaScript, 
 
 ## Imágenes externas y actualización progresiva
 
-La primera preparación no espera imágenes externas. Después `MailPresentationService` recoge hasta 24 URLs deduplicadas y usa tres trabajadores compartidos de su instancia. Los resultados se procesan por finalización y se publican en grupos de hasta tres o tras 150 ms de espera, dentro de los límites de memoria y tiempo.
+La primera preparación entrega el cuerpo. La descarga externa se inicia en HTML con la preferencia automática (activada inicialmente) o con el botón manual del mensaje. Pasar a texto o desactivar la preferencia cancela lo pendiente. Después `MailPresentationService` recoge hasta 24 URLs deduplicadas y usa tres trabajadores compartidos de su instancia. Los resultados se procesan por finalización y se publican en grupos de hasta tres o tras 150 ms de espera, dentro de los límites de memoria y tiempo.
 
 `ImageProxyClient` obtiene datos a través del proxy configurado. El HTML entregado al WebView no conserva URLs de origen activas: las referencias pendientes son inertes y los recursos válidos llegan como datos. `MailPresentation.DisplayNode` transporta una instantánea saneada; `SafeMailBody` actualiza el DOM sin ejecutar JavaScript ni recargar toda la página por imagen.
 
@@ -66,9 +69,9 @@ Un error de imagen no obliga a perder el cuerpo. Cambiar de correo o sesión inv
 
 Después de REFRESH o MORE, el coordinador recibe encabezados y precarga cuerpos uno a uno. Utiliza `loadContent`, sin llamar al adaptador que marca visto. Una apertura tiene prioridad entre cuerpos, pero puede esperar la descarga activa y aprovechar después su resultado guardado.
 
-La página es de hasta 50 encabezados. `InboxCursor` usa cuenta, UIDVALIDITY y UID anterior, en vez de OFFSET: recibir mensajes nuevos no desplaza las páginas antiguas. `inbox_state` registra intervalos confirmados, incluidos huecos por mensajes eliminados. Un cambio de UIDVALIDITY invalida la bandeja local de esa generación, no los enviados.
+La página es de hasta 50 encabezados. `InboxCursor` usa cuenta, carpeta lógica, nombre remoto, UIDVALIDITY y UID anterior, en vez de OFFSET: recibir mensajes nuevos no desplaza las páginas antiguas. `inbox_state` registra intervalos confirmados, incluidos huecos por mensajes eliminados. Un cambio de nombre remoto o de UIDVALIDITY invalida las filas remotas de esa cuenta y carpeta. Reinspeccionar Borradores invalida los cuerpos encontrados.
 
-`InboxService` retiene hasta 100 cuerpos en su registro de uso y retira los menos recientes conservando encabezados. Este límite de cantidad **no implementa un presupuesto físico de 2 GB**. Al cerrar se limpia la bandeja completa; no se conservan 50 mensajes entre ejecuciones.
+Las tres carpetas comparten un tope de 100 cuerpos regenerables y el presupuesto físico de 2.000.000.000 bytes para aplicación y datos. `TransactionManager` reserva antes de descargar y revalida al guardar. Retira primero fotos y luego cuerpos elegibles, conservando encabezados. Al cerrar se limpian Entrada, Borradores y fotos. Se conservan Enviados y outbox.
 
 La conexión IMAP se reutiliza con préstamo exclusivo, temporizador por generación y vencimiento de 30 s sin uso. PEEK y READ_ONLY evitan marcar leído en el proveedor. Se descarta ante fallo, cambio de credencial o cierre.
 

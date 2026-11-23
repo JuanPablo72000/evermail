@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.juanpablo.evermail.config.StorageBudget;
 import com.juanpablo.evermail.dao.Sql;
 
+/** Serializes access to one SQLite connection and accounts for outstanding disk reservations across network calls. */
 public class TransactionManager implements AutoCloseable {
     private static final long WRITE_HEADROOM = 64 * 1024;
     private final SqliteConnectionProvider provider;

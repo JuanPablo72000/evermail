@@ -1,6 +1,6 @@
 # Flujos actuales de Evermail
 
-Revisión del 8 de noviembre de 2026, basada en el código local, incluidos los cambios aún no confirmados en Git. Estos diagramas describen el recorrido normal iniciado por `App`, no los modos de demostración ni propuestas para versiones futuras.
+Revisión del 22 de noviembre de 2026 frente al código de Evermail 1.0.0. Estos diagramas describen el recorrido normal iniciado por `App`, no los modos de demostración ni propuestas para versiones futuras.
 
 Las flechas continuas muestran pasos o decisiones; las discontinuas indican trabajo de fondo. Los errores se simplifican por categoría. Una operación terminada se publica en JavaFX solo si sigue correspondiendo a la sesión y solicitud vigentes.
 
@@ -10,9 +10,9 @@ Las flechas continuas muestran pasos o decisiones; las discontinuas indican trab
 flowchart TD
     abrir([Abrir Evermail]) --> carga[Mostrar pantalla de carga]
     carga --> preparar[Crear backend y preparar SQLite]
-    preparar --> recuperar[Recuperar cuentas y estados de envío]
+    preparar --> recuperar[Recuperar cuentas, importar legado, migrar metadatos y recuperar envíos]
     recuperar --> restaurar[Buscar cuenta y claves guardadas]
-    restaurar --> limpiar[Limpiar bandeja y fotos de la sesión anterior]
+    restaurar --> limpiar[Limpiar Entrada, Borradores, sus cursores y las fotos de sesión]
     limpiar --> estado{Resultado del arranque}
     estado -->|Sin cuenta| login[Pantalla de login]
     estado -->|Cuenta activa| bandeja[Bandeja y actualización automática]
@@ -75,16 +75,19 @@ Hay un detalle de presentación mejorable: al cerrar sesión cambia el título, 
 
 Fuentes: [MailWindow](../../src/main/java/com/juanpablo/evermail/ui/MailWindow.java), [PreviewData](../../src/main/java/com/juanpablo/evermail/ui/PreviewData.java), [Loading-Complete.fxml](../../src/main/resources/com/juanpablo/evermail/fxml/Loading-Complete.fxml).
 
-## 4. Bandeja, páginas y descarga anticipada
+## 4. Entrada, Enviados y Borradores
 
 ```mermaid
 flowchart TD
-    entrar([Entrar a bandeja]) --> cache[Leer encabezados locales]
+    entrar([Seleccionar una carpeta]) --> cambiar[Cancelar lector y lista anteriores y vaciar precarga pendiente]
+    cambiar --> cache[Leer encabezados locales de la carpeta]
     cache --> estado{Sesión READY}
     estado -->|No| local[Mostrar lo disponible y aviso]
-    estado -->|Sí| refresh[Solicitar hasta 50 encabezados recientes]
+    estado -->|Sí| abrir[Abrir la carpeta IMAP seleccionada en solo lectura]
+    abrir -->|Carpeta disponible| refresh[Solicitar hasta 50 encabezados recientes]
+    abrir -->|Carpeta ausente o ambigua| conservar
     refresh -->|Error| conservar[Conservar lista y permitir reintento]
-    refresh -->|Éxito| guardar[Guardar encabezados y cursor]
+    refresh -->|Éxito| guardar[Guardar encabezados y cursor de la carpeta e invalidar cuerpos de borradores reinspeccionados]
     guardar --> lista[Mostrar bandeja disponible]
     guardar -.-> cola[Encolar cuerpos para precarga]
     lista --> mas{Pulsar Cargar más}
@@ -102,7 +105,7 @@ flowchart TD
 
 Actualizar sustituye la lista visible por la página reciente y reemplaza los pendientes de precarga. Cargar más agrega resultados a las páginas ya visibles. Si falla, se conserva el cursor anterior.
 
-La cola guarda hasta 100 identificadores pendientes y descarga cuerpos uno por uno, sin marcar vistos. Las imágenes externas se solicitan al abrir el mensaje; no forman parte de esta precarga. La conexión IMAP puede reutilizarse de forma exclusiva y se descarta tras error, cambio de credenciales o vencimiento de inactividad.
+La cola guarda hasta 100 identificadores pendientes y descarga cuerpos uno por uno, sin marcar vistos. La lectura en HTML puede iniciar la fase de imágenes según la preferencia del usuario. [Imágenes externas](configuracion-imagenes.md) La conexión IMAP puede reutilizarse de forma exclusiva y se descarta tras error, cambio de credenciales o vencimiento de inactividad.
 
 La prioridad del usuario se aplica entre operaciones. Una descarga de fondo ya iniciada puede retrasar la apertura de otro correo: la interfaz sigue respondiendo, pero la petición al backend espera. No hay un indicador global del avance de esta precarga en la bandeja.
 
@@ -123,7 +126,12 @@ flowchart TD
     guardar --> preparar
     preparar --> visto[Marcar visto solo en Evermail]
     visto --> mostrar[Mostrar texto o HTML saneado]
-    mostrar -.-> imagenes[Solicitar imágenes externas al proxy]
+    mostrar --> modo{HTML con imágenes pendientes}
+    modo -->|Sí| permiso{Carga automática activada}
+    permiso -->|Sí| imagenes[Solicitar imágenes externas al proxy]
+    permiso -->|No| manual[Mostrar Cargar imágenes externas]
+    manual -->|Clic| imagenes
+    imagenes -->|Cambiar a texto o desactivar| detener[Cancelar descargas pendientes]
     imagenes -->|Van llegando| actualizar[Actualizar imágenes sin recargar el correo]
     imagenes -->|Fallan| legible[Conservar cuerpo legible]
     reservar -->|Error| fallo[Conservar encabezado y ofrecer Reintentar]
@@ -144,13 +152,13 @@ Fuentes: [MailPresenter](../../src/main/java/com/juanpablo/evermail/presentation
 
 ```mermaid
 flowchart LR
-    pulsar([Anterior o Siguiente]) --> posicion[Buscar posición en la lista cargada]
+    pulsar([Anterior o Siguiente]) --> posicion[Buscar posición en la carpeta visible]
     posicion --> existe{Existe vecino}
     existe -->|Sí| abrir[Ejecutar apertura normal del vecino]
     existe -->|No| limite[Control deshabilitado en el extremo]
 ```
 
-Recorre también las páginas agregadas mediante Cargar más. No solicita nuevas páginas automáticamente ni vuelve al principio al llegar al final. Mantiene el borrador y reutiliza la cancelación del lector y la validación de sesión.
+Recorre también las páginas de la carpeta actual agregadas mediante Cargar más. No solicita nuevas páginas automáticamente ni vuelve al principio al llegar al final. Mantiene el borrador y reutiliza la cancelación del lector y la validación de sesión.
 
 Fuentes: [MailViewState](../../src/main/java/com/juanpablo/evermail/presentation/MailViewState.java), [MailPresenter](../../src/main/java/com/juanpablo/evermail/presentation/MailPresenter.java).
 
@@ -181,7 +189,7 @@ Después de una aceptación hay dos fallos locales distintos: si no se pudo pers
 
 Al arrancar, la recuperación convierte SENDING en UNKNOWN y completa el guardado de ACCEPTED, sin otra transmisión SMTP. Un rechazo confirmado permite un intento explícito con ID nuevo. Un fallo previo de conexión conserva el ID para reintentar, siempre que no se edite el borrador.
 
-«El proveedor aceptó el correo» no prueba entrega al buzón del destinatario. La pantalla Enviados sigue deshabilitada, aunque sí existen persistencia y recuperación de enviados en el backend. El borrador es de memoria: cerrar la aplicación lo descarta, mientras que los registros de envíos iniciados se conservan según su estado.
+«El proveedor aceptó el correo» no prueba entrega al buzón del destinatario. La vista Enviados lee la carpeta IMAP del proveedor. El registro local de cada envío conserva el resultado SMTP aunque el proveedor no archive el mensaje en esa carpeta. El borrador es de memoria: cerrar la aplicación lo descarta, mientras que los registros de envíos iniciados se conservan según su estado.
 
 Fuentes: [MailPresenter](../../src/main/java/com/juanpablo/evermail/presentation/MailPresenter.java), [MailViewState](../../src/main/java/com/juanpablo/evermail/presentation/MailViewState.java), [MailSendService](../../src/main/java/com/juanpablo/evermail/service/MailSendService.java), [OutboxRepository](../../src/main/java/com/juanpablo/evermail/repository/OutboxRepository.java), [ComposeService](../../src/main/java/com/juanpablo/evermail/service/ComposeService.java).
 
@@ -226,16 +234,16 @@ flowchart TD
     suficiente -->|No| opcional{Es una foto nueva}
     opcional -->|Sí| limite[STORAGE_LIMIT_REACHED]
     opcional -->|No| victima{Hay cuerpo prescindible}
-    victima -->|Sí| retirar[Retirar cuerpo conservando encabezado y cursor]
+    victima -->|Sí| retirar[Retirar cuerpo remoto regenerable y conservar encabezado y cursor]
     retirar --> medir
     victima -->|No| limite
     reservar --> trabajo[Descargar y revalidar tamaño antes de guardar]
     trabajo --> fin[Liberar reserva al terminar o fallar]
 ```
 
-El límite es de 2.000.000.000 bytes en total, no 2 GB exclusivos para mensajes. Se considera margen para operación y journal. La limpieza prioriza fotos y después cuerpos; protege el correo seleccionado y las reservas activas. Entre cuerpos prefiere retirar los adicionales a los 50 recientes por menor uso; bajo presión puede retirar también cuerpos de esos 50. Existe además un límite de cantidad de 100 cuerpos, sujeto a las protecciones activas.
+El límite es de 2.000.000.000 bytes en total, no 2 GB exclusivos para mensajes. Se considera margen para operación y journal. La limpieza prioriza fotos y después cuerpos; protege el correo seleccionado y las reservas activas. Entre cuerpos prefiere retirar los adicionales a los 50 recientes de cada cuenta y carpeta por menor uso; bajo presión puede retirar también cuerpos de esos 50. Existe además un límite de cantidad de 100 cuerpos, sujeto a las protecciones activas.
 
-SQLite utiliza journal DELETE, temporales SQL en memoria, `max_page_count` y `auto_vacuum=FULL`. Una base antigua solo se convierte mediante VACUUM cuando cabe el trabajo temporal. Si no puede liberarse espacio de forma segura, se devuelve el error de almacenamiento; no se borran mensajes del proveedor, enviados, envíos pendientes ni archivos desconocidos.
+SQLite utiliza journal DELETE, temporales SQL en memoria, `max_page_count` y `auto_vacuum=FULL`. Una base antigua solo se convierte mediante VACUUM cuando cabe el trabajo temporal. Si no puede liberarse espacio de forma segura, se devuelve el error de almacenamiento; no se borran mensajes del proveedor, copias locales con outbound_id, envíos pendientes ni archivos desconocidos.
 
 Fuentes: [StorageBudget](../../src/main/java/com/juanpablo/evermail/config/StorageBudget.java), [SqliteStorage](../../src/main/java/com/juanpablo/evermail/repository/SqliteStorage.java), [TransactionManager](../../src/main/java/com/juanpablo/evermail/repository/TransactionManager.java), [InboxCachePolicy](../../src/main/java/com/juanpablo/evermail/repository/InboxCachePolicy.java).
 
@@ -246,7 +254,7 @@ flowchart TD
     accion{Acción del usuario}
     accion -->|Cerrar ventana| ventana[Limpiar vista y cancelar trabajos]
     ventana --> esperar[Esperar a que terminen los trabajadores]
-    esperar --> cache[Eliminar bandeja, vistos locales y fotos de sesión]
+    esperar --> cache[Eliminar Entrada, Borradores, vistos y cursores asociados y fotos de sesión]
     cache --> conservar[Conservar cuenta, claves y enviados]
     conservar --> recursos[Cerrar SQLite y demás recursos]
     recursos --> salir[Salir de Evermail]
@@ -281,16 +289,14 @@ La separación entre autenticación, encabezados, cuerpos e imágenes es coheren
 | Arranque sin conexión | Limitación de producto: la limpieza por sesión impide recuperar la bandeja anterior |
 | Aviso «Se conserva la copia local» | Puede ser confuso cuando la lista está vacía después del arranque |
 | Envío incierto o guardado pendiente | Coherente: preserva información y bloquea el reenvío automático |
-| Pantalla Enviados deshabilitada | La recuperación existe en backend, pero falta una vista para inspeccionar esos registros |
+| Enviados y Borradores | Consultan carpetas independientes del proveedor. El editor local mantiene el texto al cambiar de carpeta. |
 | Cerrar ventana con borrador | El borrador se pierde sin confirmación; no hay borradores persistentes |
 | Texto secundario al cerrar sesión | Mejora visual pendiente: describe preparación en lugar de eliminación local |
 
-No se cambiaron funciones de la aplicación como parte de esta revisión.
-
-## Validación
+## Verificación histórica del 8 de noviembre de 2026
 
 Se ejecutaron 98 pruebas existentes con Java 21: todas pasaron, sin errores ni pruebas omitidas. Se incluyeron `NavigationRulesTest`, `MailPresenterTest`, `CoordinatedPresentationBackendTest`, `ApplicationCoordinatorTest`, `MailSendServiceTest`, `InboxServiceTest`, `StartupServiceTest`, `AuthServiceTest`, `SessionFlowIntegrationTest` y `MailWindowTest`.
 
 La ejecución dirigida utilizó `gradlew.bat test` con filtros `--tests` para esas diez clases. No se ejecutó la suite completa ni se generó un instalador. Las pruebas usan cuentas y transportes simulados; no demuestran latencia ni entrega real en Gmail/Outlook. Los diagramas de almacenamiento y fotos se basan en la inspección del código; sus pruebas específicas no formaron parte de esta ejecución.
 
-El resultado HTML de esta ejecución está en [el informe de Gradle](../../build/reports/tests/test/index.html). Ese informe se reemplaza al volver a ejecutar pruebas. Esta revisión añadió únicamente esta guía y no modificó `.env` ni el código de la aplicación.
+Los escenarios actuales de carpetas, migración y preferencia de imágenes se describen en [Enviados y Borradores](enviados-y-borradores.md) y [Configuración de imágenes](configuracion-imagenes.md).

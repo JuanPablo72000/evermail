@@ -1,0 +1,115 @@
+:root {
+    --navbar-background-color: #30213e;
+    --navbar-text-color: white;
+    --subnav-background-color: #eeeaf1;
+    --selected-background-color: #fbbf24;
+    --selected-text-color: #251a30;
+    --selected-link-color: #392747;
+    --body-text-color: #251e2b;
+    --title-color: #30213e;
+    --block-text-color: #332b38;
+    --section-background-color: #f7f5f8;
+    --odd-row-color: #f3eff5;
+    --link-color: #583e70;
+    --link-color-active: #743c66;
+    --border-color: #cfc8d2;
+    --search-input-placeholder-color: #5f5564;
+    --body-font-family: "Segoe UI", system-ui, sans-serif;
+    --block-font-family: Georgia, serif;
+}
+
+.evermail-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .45rem clamp(.7rem, 2vw, 2rem);
+    background: #251a30;
+    color: white;
+}
+.evermail-bar a { text-decoration: none; }
+.evermail-bar .evermail-brand {
+    color: #fbbf24;
+    font: bold 1.4rem Georgia, serif;
+}
+.evermail-brand span {
+    margin-inline-start: .75rem;
+    color: white;
+    font: normal .875rem "Segoe UI", system-ui, sans-serif;
+}
+.evermail-bar .evermail-language {
+    color: white;
+    border: 1px solid #c0b1cc;
+    border-radius: .4rem;
+    padding: .45rem .8rem;
+}
+.evermail-language:hover, .top-nav a:hover { background-color: #493451; color: white; }
+.evermail-bar .evermail-skip {
+    position: absolute;
+    inset-inline-start: 1rem;
+    z-index: 10;
+    padding: .65rem;
+    color: #251a30;
+    background: white;
+    transform: translateY(-200%);
+}
+.evermail-bar .evermail-skip:focus { transform: none; }
+:where(a, button, input, summary, [tabindex]):focus-visible {
+    outline: 3px solid #704696;
+    outline-offset: 2px;
+}
+.evermail-bar :focus-visible, .top-nav :focus-visible { outline-color: #fbbf24; }
+.top-nav { padding: .15rem 0; }
+.top-nav .nav-list { margin-inline-start: .55rem; }
+.top-nav .nav-list li { text-transform: none; }
+.top-nav .nav-list a { text-transform: none; }
+.nav-bar-cell1-rev, .table-tabs button { border-radius: .3rem; }
+.table-tabs button, .evermail-language, summary { cursor: pointer; }
+
+.sub-nav .nav-list-search { max-width: 100%; box-sizing: border-box; }
+#search-input, #page-search-input {
+    box-sizing: border-box;
+    width: min(18rem, calc(100vw - 6.2rem));
+    min-height: 2.25rem;
+    border: 1px solid #73667e;
+    border-radius: .4rem;
+    padding: .25rem 2rem .25rem 1.75rem;
+    background-position: .45rem center;
+    font-size: 1rem;
+}
+#reset-button { width: 1.7rem; height: 1.7rem; top: 50%; transform: translateY(-50%); background-size: .7rem; background-position: center; background-repeat: no-repeat; }
+.ui-autocomplete .ui-state-active { color: white; background: #493451; }
+
+.evermail-routes ul { display: flex; flex-wrap: wrap; gap: .55rem 1rem; padding: 0; list-style: none; }
+.evermail-routes a, .evermail-figures a { text-decoration: underline; text-underline-offset: .15em; }
+.evermail-figures { margin: 1rem 0; }
+.evermail-figures details { border-block-start: 1px solid var(--border-color); }
+.evermail-figures summary { padding: .65rem .15rem; color: #493451; font-weight: 600; }
+.evermail-figures figure { margin: .25rem .25rem 1rem; }
+.evermail-figures figcaption { max-width: 74ch; margin-bottom: .4rem; }
+.evermail-figures img { display: block; max-width: 100%; height: auto; margin-block-start: .65rem; }
+
+@media (max-width: 920px) {
+    .top-nav .nav-list { margin-inline-start: 0; }
+    /* The doclet clips its collapsed mobile links visually. Remove them from keyboard navigation too. */
+    #navbar-top:has(#navbar-toggle-button[aria-expanded="false"]) :is(.nav-list, .sub-nav-list-small) { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #navbar-top, .nav-bar-toggle-icon { transition: none !important; }
+}
+@media (max-width: 440px) {
+    .sub-nav .nav-list-search {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: .5rem;
+        width: 100%;
+    }
+    .nav-list-search #search-input { width: 100%; margin: 0; }
+}
+@media (forced-colors: active) {
+    :where(a, button, input, summary):focus-visible { outline-color: Highlight; }
+}
+@media print {
+    .evermail-bar, .evermail-routes { display: none; }
+}

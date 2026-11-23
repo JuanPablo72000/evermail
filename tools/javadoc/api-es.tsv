@@ -1,0 +1,289 @@
+- account that owns the IMAP session	- cuenta propietaria de la sesión IMAP
+- candidate local headers in display order	- encabezados locales candidatos en orden de visualización
+- compact ID token received during code exchange	- token de identidad compacto recibido al intercambiar el código
+- expected provider and client audience	- proveedor y audiencia de cliente esperados
+- if the argument is null	- si el argumento es nulo
+- if the cursor is invalid or the local data cannot be read	- si el cursor es inválido o falla la lectura local
+- if the message is missing or the content cannot be read	- si falta el mensaje o falla la lectura del contenido
+- if the page is inconsistent or persistence fails	- si la página es incoherente o falla la persistencia
+- if this enum class has no constant with the specified name	- si la enumeración carece de una constante con ese nombre
+- logical mailbox selected by the reader	- carpeta lógica seleccionada en el lector
+- message and stable ID for this submission	- mensaje e identificador estable del intento de envío
+- message fragment before sanitization	- fragmento del mensaje antes del saneamiento
+- nonce from the authorization request	- nonce de la solicitud de autorización
+- null for the newest page, otherwise the continuation issued for this mailbox generation	- null para la primera página, o el cursor emitido para esta generación de la carpeta
+- optional resolver for externally hosted images	- función opcional para resolver imágenes alojadas externamente
+- owning account	- cuenta propietaria
+- provider mailbox name, generation, inclusive UID bounds and messages found within them	- nombre remoto, generación, límites inclusivos de UID y mensajes encontrados
+- remaining budget for the transformation	- tiempo restante para la transformación
+- remaining time for provider key retrieval	- tiempo disponible para obtener las claves del proveedor
+- requested header count, from 1 to 50	- número de encabezados solicitados, entre 1 y 50
+- resolver for embedded images	- función para resolver imágenes incrustadas
+- session version captured when the page was requested	- versión de sesión capturada al solicitar la página
+- shared time budget for preparation, SMTP and local recording	- plazo compartido para preparar, transmitir por SMTP y registrar el resultado
+- the name of the enum constant to be returned.	- nombre de la constante de enumeración que se desea obtener
+- the object with which to compare	- objeto con el que se compara
+- the value for the	- valor del componente
+- true for a latest-page fetch, whose upper bound also invalidates higher cached UIDs	- true al obtener la página más reciente, cuyo límite superior invalida también los UID superiores en caché
+- whether this page replaces the previous selection of pending bodies	- indica si esta página sustituye la selección previa de cuerpos pendientes
+- whether unresolved external images may retain inert references for a later pass	- indica si se conservan referencias inertes a imágenes externas para resolverlas después
+; primitive components are compared with '=='.	. Los componentes primitivos se comparan con «==».
+A UID is meaningful only in the named mailbox and UIDVALIDITY generation.	Un UID identifica al mensaje en el buzón indicado y dentro de su generación UIDVALIDITY.
+A new message or mode resets the renderer.	Al cambiar de mensaje o de modo se reinicia el visor.
+A refresh replaces pending IDs and pagination appends them.	Actualizar sustituye los identificadores pendientes y paginar añade otros.
+A reservation survives network I/O and prevents other writes from spending its allowance.	La reserva sigue vigente durante la operación de red e impide que otras escrituras consuman ese espacio.
+A result can report uncertain delivery or pending local recording.	El resultado puede indicar entrega incierta o guardado local pendiente.
+A successful send still requires inspecting SendResult.state; success is not delivery confirmation.	Después del envío hay que consultar SendResult.state para conocer el estado de la entrega.
+Accept only bounded raster images, never SVG, file paths, or remote URLs.	Acepta imágenes rasterizadas dentro de los límites establecidos. Rechaza SVG, rutas de archivos y URL remotas.
+Accesses account encryption keys through the operating system's credential store.	Accede a las claves de cifrado de cada cuenta mediante el almacén de credenciales del sistema operativo.
+Account operations use the account worker and sender photo lookups use the avatar worker.	El trabajador de cuenta ejecuta sus operaciones y el trabajador de avatares consulta las fotos de remitentes.
+Account, record and field identity authenticated with a local encrypted value.	Identifica la cuenta, el registro y el campo que se autentican junto con el valor cifrado.
+Accounts, credentials, sent mail and outbox are retained.	Se conservan cuentas, credenciales, enviados y registros de envío.
+All backend work stays off the FX thread.	El backend trabaja fuera del hilo de JavaFX.
+All components in this record class are compared with	Todos los componentes de este registro se comparan con
+All sizes include a conservative allocation allowance.	Los tamaños incluyen un margen conservador de asignación.
+Allowlist sanitizer.	Sanea el contenido mediante una lista de elementos permitidos.
+Allows embedding the backend with a different mail transport.	Permite integrar el backend con otro transporte de correo.
+Ambiguous special-use matches fail before the name fallback.	Si varios buzones comparten el atributo de uso especial, la operación falla antes de probar nombres conocidos.
+An inspected inclusive UID range.	Intervalo inclusivo de UID inspeccionados.
+An offline lookup uses only local data.	Sin conexión se consultan solo los datos locales.
+An original design asset in a resizable native layout slot.	Recurso del diseño original dentro de un contenedor nativo adaptable.
+Backend task adapter.	Adaptador de tareas del backend.
+Base class for all checked exceptions in Evermail.	Clase base de las excepciones comprobadas de Evermail.
+Base class for all unchecked exceptions in Evermail.	Clase base de las excepciones no comprobadas de Evermail.
+Binary envelope for cached thumbnails; avoids storing Base64 images.	Sobre binario para miniaturas en caché que evita almacenarlas en Base64.
+Bounded MIME traversal; reads body alternatives and referenced inline rasters only.	Recorre MIME con límites y lee las alternativas de cuerpo y las imágenes incrustadas referenciadas.
+Bounds wire responses before Angus allocates literals or recursively parses BODYSTRUCTURE.	Limita la respuesta de red antes de que Angus reserve memoria para literales o analice BODYSTRUCTURE recursivamente.
+Builds an identity from provider-signed claims for the expected client and authorization request.	Construye la identidad a partir de las declaraciones firmadas por el proveedor para el cliente y la solicitud esperados.
+Builds the first displayable body while keeping external image references inert.	Prepara el primer cuerpo visible y mantiene inertes las referencias a imágenes externas.
+Bundled fonts keep FXML, previews and production consistent with Figma.	Las fuentes incluidas conservan la tipografía de Figma en las vistas previas, el FXML y la aplicación.
+CPU/image orchestration cannot access the database or block the account worker.	La preparación de imágenes se ejecuta aparte del trabajador de cuenta y carece de acceso a la base de datos.
+Call on navigation/logout: invalidates late results and releases displayed plaintext.	Al navegar o cerrar sesión, invalida los resultados tardíos y libera el texto descifrado que se mostraba.
+Caller supplies the same content deadline through download, preparation and rendering.	Quien llama proporciona un mismo plazo para descargar, preparar y mostrar el contenido.
+Calling again after RECORDED returns the same local mail ID.	Una nueva llamada tras RECORDED devuelve el mismo identificador local.
+Cancels pending work, then closes resources only after the active operation exits.	Cancela el trabajo pendiente y cierra los recursos cuando termina la operación activa.
+Capacity limits normal work; one reserved slot lets logout invalidate a full queue.	Una plaza reservada permite que el cierre de sesión invalide la cola aunque esté llena.
+Captures the folder revision before submitting work so a late page cannot refill a newer folder's prefetch queue.	Captura la revisión de la carpeta al encolar el trabajo para impedir que una página tardía reactive la precarga anterior.
+Carries the account and a stable submission ID for the current message and recipients.	Contiene la cuenta y un identificador estable de envío para este mensaje y sus destinatarios.
+Carries the remaining time through one operation so its I/O steps share the caller's budget.	Comparte el tiempo restante de la operación entre sus pasos de entrada y salida.
+Centralizing both the OAuth endpoints and the mail server hosts here lets AuthService and MailSessionProvider be a single algorithm parameterized by provider, instead of divergent per-provider code paths.	AuthService y MailSessionProvider reutilizan el mismo flujo para cada proveedor al centralizar aquí los endpoints OAuth y los servidores de correo.
+Check again when dispatching a result to a UI thread: the session may have changed in between.	Comprueba de nuevo la sesión al entregar el resultado al hilo de interfaz, porque pudo haber cambiado.
+Checks local credentials and key availability at startup.	Comprueba las credenciales locales y la disponibilidad de la clave al arrancar.
+Checks per-account memory and encrypted disk caches before contacting Google.	Consulta la memoria y la caché cifrada de la cuenta antes de contactar a Google.
+Checks saved sessions without sending mail or printing account identifiers, tokens or message data.	Comprueba sesiones guardadas sin enviar correo ni registrar identificadores, tokens o contenido.
+Command-line probes for authentication, message read times and sender photos.	Diagnósticos de línea de comandos para autenticación, tiempos de lectura y fotos de remitentes.
+Commits headers, recipients and inspected UID coverage together.	Confirma juntos los encabezados, los destinatarios y el intervalo de UID inspeccionado.
+Completes local recording of accepted submissions and marks interrupted transmissions unknown.	Completa el registro local de los envíos aceptados y marca como inciertas las transmisiones interrumpidas.
+Constant Field Values	Valores de campos constantes
+Continuation for a single account and mailbox generation.	Cursor válido para una cuenta y una generación de carpeta.
+Coordinates OAuth authorization, key provisioning, credential renewal and recoverable local logout.	Coordina la autorización OAuth, la creación de claves, la renovación de credenciales y el cierre de sesión recuperable.
+Coordinates the durable outbox and SMTP transport across the point where delivery becomes uncertain.	Coordina el registro persistente del intento y el transporte SMTP cuando el resultado de la entrega puede quedar incierto.
+Counts bytes while streaming, before allocating an unbounded provider response.	Cuenta los bytes a medida que llegan para limitar la memoria usada por la respuesta del proveedor.
+Creates an instance of a	Crea una instancia del registro
+Creates backend tasks without starting them or changing any screen.	Crea tareas del backend que el llamador puede ejecutar.
+Creating a task never starts it or changes a screen.	Crear la tarea conserva la pantalla actual y deja su ejecución a cargo del llamador.
+Decrypts the selected body using the owning account's key.	Descifra el cuerpo seleccionado con la clave de la cuenta propietaria.
+Delegates TLS/trust/hostname handling to the JDK; only bounds decrypted IMAP input.	Delega TLS y la verificación del servidor al JDK y limita la entrada IMAP descifrada.
+Deleting cached bodies needs a rollback journal, but no temporary VACUUM database.	Eliminar cuerpos de caché requiere un diario de reversión y evita crear una base temporal con VACUUM.
+Deliberately no body in toString.	El cuerpo se excluye de toString.
+Delivery evidence for one submission.	Resultado conocido de un intento de envío.
+Derives the recipient index from the account key, parent record and normalized address.	Calcula el índice del destinatario con la clave de la cuenta, el registro padre y la dirección normalizada.
+Description copied from interface:	Descripción de la interfaz:
+Desktop entry points for the live mail window and the offline FXML previews.	Puntos de entrada de la ventana de correo y de las vistas previas FXML sin conexión.
+Disk budget, not a memory limit.	Presupuesto de espacio en disco.
+Does not start JavaFX or load any FXML.	El inicio de JavaFX y la carga de FXML corresponden a la interfaz.
+Domain errors shared by services and translated into user-facing operation results.	Errores del dominio que comparten los servicios y se traducen en resultados visibles para el usuario.
+Drops the previous list, reader and pending prefetch when switching provider mailboxes.	Al cambiar de carpeta del proveedor, descarta la lista, el lector y la precarga pendiente anteriores.
+Embedded, validated MIME images may already be present.	El cuerpo puede incluir imágenes MIME incrustadas que ya se validaron.
+Encrypts and authenticates local fields with the account key and record context, and reads supported legacy envelopes.	Cifra y autentica campos locales con la clave de la cuenta y el contexto del registro, y lee sobres de formatos anteriores.
+Explicit --preview mode only.	Disponible en el modo explícito --preview.
+Explicit paths also make tests independent of the user's installation and account data.	Las rutas explícitas aíslan las pruebas de la instalación y de los datos de la cuenta del usuario.
+Explicit upgrade/retry only: ordinary opens never discard offline legacy text.	Permite actualizar o reintentar de forma explícita. La apertura habitual conserva el texto antiguo disponible sin conexión.
+Follow the displayed inbox order, including pages explicitly loaded by the user.	Sigue el orden visible de la carpeta, incluidas las páginas que cargó el usuario.
+Grid constraints, never absolute coordinates.	Distribución mediante restricciones de cuadrícula.
+Headless presentation.	Presentación independiente de la interfaz gráfica.
+Holds the account's reentrant lock for the full callback, including any network I/O.	Mantiene el bloqueo reentrante de la cuenta durante toda la función, incluidas sus operaciones de red.
+Holds the database file lock and configures the application's budgeted SQLite connection.	Mantiene el bloqueo del archivo y configura la conexión SQLite con su presupuesto de almacenamiento.
+IMAP UIDs are never invented from Message-ID; new inbox sync builds authoritative identity.	La siguiente sincronización obtiene del proveedor los UID reales. El Message-ID del legado sirve para otros fines.
+IMAP identity within an account.	Identidad IMAP dentro de una cuenta.
+Immutable application state, with no screen or JavaFX dependency.	Estado inmutable de la aplicación e independiente de JavaFX.
+Immutable snapshots shared with the view; no JavaFX properties or controls.	Instantáneas inmutables compartidas con la vista, independientes de controles y propiedades JavaFX.
+Immutable, bounded PNG thumbnail.	Miniatura PNG inmutable de tamaño limitado.
+Implements login, mailbox reading, sending and content preparation through replaceable transports.	Implementa acceso, consulta de carpetas, envío y preparación de contenido mediante transportes intercambiables.
+Indicates whether some other object is "equal to" this one.	Indica si otro objeto es igual a este.
+Inspect the returned delivery state before offering another attempt.	Comprueba el estado de entrega devuelto antes de ofrecer otro intento.
+Invoke actions on the same serial dispatcher used for notifications.	Ejecuta las acciones en el mismo despachador secuencial que entrega las notificaciones.
+It does not create sessions, call services or send mail.	Las sesiones, los servicios y el envío se gestionan por separado.
+JavaFX Task adapters for synchronous backend services and the standalone reader.	Adaptadores Task de JavaFX para servicios síncronos y para el lector independiente.
+JavaFX boundary: state and user actions only; services and credentials remain behind the presenter.	Conecta JavaFX con los estados y acciones del usuario. El presentador mantiene aparte servicios y credenciales.
+Keep only identifiers waiting for I/O; foreground operations always drain first.	Encola únicamente identificadores pendientes de entrada o salida y atiende primero las operaciones del usuario.
+Keeps native window controls; unsupported DWM colors fall back to the OS theme.	Conserva los controles nativos de la ventana y usa los colores del sistema cuando DWM carece de soporte.
+Kept separate from OAuthAuthenticationException because these failures are unrelated to the OAuth handshake itself — conflating them could cause a Service to react to a local encryption failure as if the user's session were invalid.	Se distingue de OAuthAuthenticationException para que un fallo de cifrado local no se interprete como una sesión OAuth inválida.
+Known large writes reclaim their entire estimated growth before beginning the transaction.	Recupera el espacio estimado para escrituras grandes antes de iniciar la transacción.
+Links provider identity and recoverable account state to encrypted credentials and an operating-system key reference.	Vincula la identidad del proveedor y el estado recuperable de la cuenta con las credenciales cifradas y la referencia de clave del sistema.
+Loads headers and bodies for the selected provider mailbox, sharing account locking and encrypted storage with foreground and prefetch callers.	Carga encabezados y cuerpos de la carpeta elegida. La lectura solicitada y la precarga comparten el bloqueo de cuenta y el almacenamiento cifrado.
+Local application preference; independent of mail accounts and credentials.	Preferencia local de la aplicación, independiente de cuentas y credenciales.
+Local sent records, headers and outbox stay intact.	Se conservan los enviados locales, sus encabezados y los registros de envío.
+Locally identified header with a body-availability flag and either a provider identity or a local submission reference.	Encabezado local con un indicador de disponibilidad del cuerpo y una referencia al mensaje remoto o al intento de envío.
+Looks up the normalized address in contacts and other contacts.	Busca la dirección normalizada en contactos y otros contactos.
+Manages the per-account encryption key referenced from SQLite.	Gestiona la clave de cifrado por cuenta referenciada desde SQLite.
+Maps account, mailbox and outbox rows on the connection supplied by a repository transaction.	Convierte filas de cuenta, correo y envío usando la conexión de la transacción del repositorio.
+Maps local identities, lifecycle states and encrypted token columns on the caller's connection.	Representa identidades locales, estados del ciclo de cuenta y columnas de tokens cifrados en la conexión suministrada.
+Maps mail rows and provides body-free projections for listing and reconciling remote headers.	Convierte filas de correo y consulta solo los encabezados necesarios para listar y reconciliar mensajes.
+Marks the account as disconnecting before deleting its key and local records, so startup can finish an interrupted logout.	Marca la cuenta en desconexión antes de retirar la clave y las filas locales. Así el arranque puede completar un cierre interrumpido.
+Metadata only: safe to release from the coordinator without doing disk I/O.	Opera sobre metadatos y permite liberar el recurso desde el coordinador sin acceder al disco.
+Migrates local data, recovers interrupted account and send operations, then restores local identity under the caller's deadline.	Migra los datos locales, recupera operaciones interrumpidas de cuenta y envío y restaura la identidad dentro del plazo recibido.
+Missing UIDs inside that range allow the repository to reconcile deletions.	Los UID ausentes dentro de ese intervalo permiten reconciliar eliminaciones.
+Narrow windows keep all panels accessible by scrolling.	En ventanas estrechas se puede acceder a todos los paneles mediante desplazamiento.
+Native frosted backdrop.	Fondo nativo con efecto de vidrio esmerilado.
+Never deletes messages or modifies provider delivery state.	Conserva los mensajes y el estado de entrega del proveedor.
+Never exposes exception messages, credentials or mail bodies.	Protege los mensajes internos de excepción, las credenciales y los cuerpos de correo.
+Never follows redirects.	Rechaza redirecciones.
+Never logs identities, credentials or provider payloads.	Excluye de los registros las identidades, credenciales y respuestas del proveedor.
+No automatic retries.	Los reintentos requieren una nueva solicitud.
+No mail, credentials, database or network are accessed.	La vista previa funciona sin acceder a correo, credenciales, SQLite ni red.
+No remote URL or credential crosses the UI boundary.	La interfaz recibe la miniatura local, sin credenciales ni URL remotas.
+No session or credentials enter this view.	Las sesiones y credenciales quedan fuera de esta vista.
+Non-blocking.	Regresa sin bloquear al llamador.
+OAuth 2.0 providers supported by Evermail, plus the mail server endpoints each provider exposes for IMAP/SMTP access via XOAUTH2.	Proveedores OAuth 2.0 admitidos por Evermail y servidores IMAP/SMTP a los que se accede mediante XOAUTH2.
+Only downloaded provider bodies are disposable.	Solo se pueden retirar cuerpos descargados de nuevo desde el proveedor.
+Only explicit image resolvers can access resources; the viewer cannot.	Únicamente los resolutores de imágenes suministrados pueden acceder a los recursos.
+Only the configured proxy receives requests or the function key.	Las solicitudes y la clave de función se envían exclusivamente al proxy configurado.
+Only the explicit legacy importer may use unauthenticated-context v0 data.	Solo el importador de datos antiguos puede leer datos v0 que carecen de contexto autenticado.
+Opens authenticated transports under the caller's deadline for a specific account.	Abre transportes autenticados para la cuenta indicada dentro del plazo recibido.
+Optional network work has a separate serial owner and shares cancellation/session validation.	Las operaciones de red opcionales tienen un trabajador secuencial propio y comparten la cancelación y validación de sesión.
+Optional photos may displace photos, but never evict a readable message to make room.	Una foto nueva puede desplazar fotos anteriores y conserva los cuerpos de correo disponibles.
+Optional recipients are revealed only by an explicit action, in live and preview views.	Los destinatarios opcionales aparecen por acción del usuario tanto en la vista real como en la vista previa.
+Optional second stage; implementations without remote images need no extra operation.	Segunda etapa opcional cuando la implementación resuelve imágenes remotas.
+Original Figma vectors, rasterized at 3x for JavaFX ImageView.	Vectores originales de Figma rasterizados a escala triple para ImageView de JavaFX.
+Owns backend resources.	Administra los recursos del backend.
+Owns local transactions, database migrations, field encryption and cache eviction.	Gestiona transacciones locales, migraciones de SQLite, cifrado de campos y retirada de caché.
+Owns the active session, schedules backend work and invalidates results when the session changes.	Gestiona la sesión activa, programa el trabajo del backend e invalida resultados cuando cambia la sesión.
+Owns the reusable, exclusively leased IMAP connection and opens SMTP sessions for outgoing submissions.	Administra la conexión IMAP reutilizable de uso exclusivo y abre sesiones SMTP para envíos.
+Owns the services and resources used by the desktop application's backend.	Administra los servicios y recursos del backend de escritorio.
+Paging and body fetches use that mailbox's UID generation.	Tanto la paginación como la descarga de cuerpos utilizan la generación de UID de esa carpeta.
+Parse CSS into an AST, then emit only a bounded, static email layout subset.	Analiza el CSS en un árbol sintáctico y emite un subconjunto acotado de estilos estáticos de correo.
+Persists submission attempts and conditionally advances their delivery state.	Guarda los intentos de envío y permite transiciones condicionadas de su estado.
+Persists submission identity and delivery evidence across SMTP calls and restarts.	Conserva la identidad y el resultado del envío entre llamadas SMTP y reinicios.
+Plain-text composition.	Redacción en texto plano.
+Prefetch can call this without marking the message read.	La precarga puede llamar a este método sin marcar el mensaje como visto.
+Presentation-only sizing.	Ajustes de tamaño de la presentación.
+Prints durations only, never message data or credentials.	Solo imprime duraciones. Los datos de mensajes y las credenciales se excluyen.
+Produces the initial safe document and resolves external resources in bounded batches for the reader.	Genera el primer documento saneado y resuelve los recursos externos en grupos acotados para el lector.
+Projects body availability as a flag so opening a header does not copy the encrypted body into memory.	Consulta la disponibilidad del cuerpo como un indicador para abrir encabezados sin copiar el cuerpo cifrado a memoria.
+Provider mailbox roles, independent of localized IMAP folder names.	Funciones de las carpetas del proveedor, independientes de los nombres IMAP localizados.
+Quantity bound complements the byte budget.	El límite de cantidad complementa el presupuesto de bytes.
+Queues bodies belonging to the active account.	Encola los cuerpos de la cuenta activa.
+Quoted strings and literal payloads are opaque; counters span partial socket reads.	Las cadenas entre comillas y los literales se tratan como datos opacos. Los contadores abarcan lecturas parciales del socket.
+Read-only access to one provider mailbox.	Acceso de solo lectura a una carpeta del proveedor.
+Read-only access to preserved old bodies, separate from the UID-addressed inbox.	Acceso de solo lectura a cuerpos del formato anterior, independientes del buzón identificado por UID.
+Read-only database access and People GETs.	Acceso de solo lectura a la base y consultas GET a People API.
+Reads a page of headers within the locally inspected UID range.	Lee una página de encabezados dentro del intervalo de UID inspeccionado localmente.
+Reads and replaces the recipients belonging to a mail row or an outbox submission.	Lee y reemplaza los destinatarios de un mensaje guardado o de un intento de envío.
+Rebuilding a different parent requires a new index.	Al cambiar de registro padre se debe calcular otro índice.
+Rebuilds untrusted message HTML with the configured resource resolvers.	Reconstruye HTML de correo no confiable con los resolutores de recursos configurados.
+Recent UIDs are ranked per account and folder before considering use history.	Antes de considerar el historial de uso se ordenan los UID recientes por cuenta y carpeta.
+Recent mail is preferred; the reader is protected.	Se prioriza el correo reciente y se protege el mensaje abierto.
+Reconciles provider pages with local headers and stores encrypted bodies independently of page coverage.	Reconcilia las páginas del proveedor con los encabezados locales y guarda los cuerpos cifrados independientemente de los intervalos inspeccionados.
+Records a confirmed SMTP submission and its local sent copy atomically.	Registra en una transacción el envío SMTP confirmado y su copia local.
+Recovery never submits mail to SMTP.	La recuperación actúa sobre los registros locales y evita retransmitir por SMTP.
+Reference components are compared with	Los componentes de tipo referencia se comparan con
+Reinspection invalidates cached draft bodies.	Volver a inspeccionar un borrador invalida su cuerpo en caché.
+Renders only backend-validated bytes, never a network URL.	Muestra únicamente bytes validados por el backend.
+Renders only the sanitized document prepared by the backend.	Muestra el documento saneado que prepara el backend.
+Renders presenter state with JavaFX and displays sanitized messages in the embedded reader.	Representa el estado del presentador con JavaFX y muestra los mensajes saneados en el lector integrado.
+Reports the outcome of a submission after SMTP transmission has been claimed locally.	Informa del resultado del intento una vez registrada localmente la transmisión SMTP.
+Represents failures originating outside the application's control (network, database, OAuth, mail protocols, attachments), which the application must explicitly anticipate and handle.	Representa fallos de red, base de datos, OAuth, protocolos de correo o adjuntos que la aplicación debe prever y gestionar explícitamente.
+Represents internal business-logic/validation failures (e.g. invalid field values), which do not require callers to explicitly catch or declare them.	Representa errores internos de validación o lógica que el llamador puede dejar propagar sin declararlos.
+Requests cancellation; completion follows when the worker stops using the operation's resources.	Solicita la cancelación. La operación termina cuando el trabajador libera sus recursos.
+Requests come from visible rows/the reader; only one lookup runs and duplicates share its result.	Las filas visibles y el lector solicitan las fotos. Solo se ejecuta una consulta a la vez y las solicitudes duplicadas comparten su resultado.
+Reserve two additional database-sized copies for rollback/compaction, plus fixed headroom for native libraries, credential-store records, allocation metadata and small auxiliary files.	Reserva espacio equivalente a dos copias adicionales de la base para reversión y compactación, además de margen para bibliotecas nativas, credenciales y archivos auxiliares.
+Reserves the submission ID before SMTP.	Reserva el identificador del intento antes de llamar a SMTP.
+Resolves OAuth settings for the requested provider and the optional external-image proxy.	Resuelve la configuración OAuth del proveedor solicitado y la del proxy opcional de imágenes.
+Resolves a logical role from IMAP special-use attributes or a known full name.	Resuelve la carpeta lógica por atributo de uso especial IMAP o por un nombre completo conocido.
+Resolves provider and storage settings, cancellation, time budgets and storage limits.	Gestiona ajustes de proveedor y almacenamiento, cancelación, plazos y límites de espacio.
+Resolves the visible route from session state and the requested screen.	Determina la ruta visible a partir de la sesión y la pantalla solicitada.
+Restores a usable session after bringing storage, accounts and interrupted deliveries up to date.	Restaura una sesión utilizable tras actualizar el almacenamiento y recuperar cuentas y envíos interrumpidos.
+Resumable, atomic per message.	La operación puede reanudarse y confirma cada mensaje de forma atómica.
+Returns a cached body or fetches it with a disk reservation and the stored mailbox identity.	Devuelve el cuerpo en caché o lo descarga con una reserva de espacio y la identidad de carpeta guardada.
+Returns a hash code value for this object.	Devuelve el código hash de este objeto.
+Returns a string representation of this record class.	Devuelve una representación textual del registro.
+Returns an array containing the constants of this enum class, in the order they are declared.	Devuelve un arreglo con las constantes de la enumeración en orden de declaración.
+Returns the enum constant of this class with the specified name.	Devuelve la constante de esta enumeración que tiene el nombre indicado.
+Returns the value of the	Devuelve el valor del componente
+Reusable reader for the future inbox screen.	Lector reutilizable para la vista de entrada.
+Reuse the measurement made immediately before this write, after any cache cleanup.	Reutiliza la medición realizada justo antes de escribir, después de limpiar la caché.
+Reuses the authored row; no decrypted body is fetched just to draw an inbox row.	Reutiliza el diseño de la fila y la dibuja sin descargar ni descifrar el cuerpo del correo.
+Reusing the ID requires the same account, body, subject and normalized recipients.	Reutilizar el identificador exige que coincidan la cuenta, el cuerpo, el asunto y los destinatarios normalizados.
+Routes only; FXML loading belongs to the later JavaFX integration.	Determina las rutas. La integración JavaFX se encarga de cargar el FXML.
+Routes view requests to the current session and schedules prefetch only for the mailbox revision that produced the page.	Encamina las solicitudes a la sesión actual y programa la precarga para la revisión de carpeta que produjo la página.
+Runs desktop OAuth authorization with PKCE and a loopback callback, and exchanges or renews provider tokens.	Ejecuta OAuth de escritorio con PKCE y retorno local, e intercambia o renueva tokens del proveedor.
+SQLite-specific enforcement; callers serialize it with transactions on the same connection.	Aplica los límites de SQLite. El llamador serializa estas operaciones y las transacciones sobre la misma conexión.
+SVG sources are retained.	Se conservan los archivos SVG de origen.
+Safe diagnostic metadata: no addresses, photo URLs, tokens or raw provider messages.	Metadatos de diagnóstico que excluyen direcciones, URL de fotos, tokens y mensajes originales del proveedor.
+Safe user-facing information.	Información que se puede mostrar al usuario.
+Sanitized display result, prepared off the FX thread.	Resultado saneado para el visor, preparado fuera del hilo de JavaFX.
+Selects an unprotected remote body.	Selecciona un cuerpo remoto que se puede retirar.
+Sender always comes from the authenticated account, never an editable field.	La cuenta autenticada determina el remitente.
+Sender/date and recipient/format rows stack when the reader gets narrow.	Cuando el lector se estrecha, las filas de remitente y fecha y de destinatario y formato se apilan.
+Sends a validated submission under its account lock.	Envía un mensaje validado bajo el bloqueo de su cuenta.
+Serialized Form	Forma serializada
+Serializes access to one SQLite connection and accounts for outstanding disk reservations across network calls.	Serializa el acceso a una conexión SQLite y contabiliza las reservas de disco mientras hay operaciones de red.
+Serializes backend work and session transitions.	Serializa las operaciones del backend y las transiciones de sesión.
+Serializes operations on the same account, including credential changes and work using its mail transport.	Serializa las operaciones de la misma cuenta, incluidos los cambios de credenciales y el uso de sus transportes de correo.
+Session cache in the same budgeted SQLite database, encrypted with the account key.	Caché de sesión cifrada con la clave de cuenta y sujeta al presupuesto de la base SQLite.
+Session inbox/draft caches only.	Limpia las cachés de sesión de Entrada y Borradores.
+Short-lived account scope: no retained keys or plaintext cache between database operations.	Contexto de cuenta de corta duración. Las claves y el texto descifrado se liberan entre operaciones de base de datos.
+Single-owner People directory.	Directorio de People API con un único propietario.
+Small real-network sample.	Muestra pequeña de lecturas con red real.
+Standalone JavaFX reader backed by the mail facade.	Lector JavaFX independiente conectado a la fachada de correo.
+Starts the JavaFX mail window or opens an isolated preview selected by the preview argument.	Inicia la ventana JavaFX o abre la vista previa aislada que indica el argumento preview.
+Stores the inspected UID range and mailbox generation for each account and logical folder.	Guarda el intervalo de UID inspeccionado y la generación del buzón para cada cuenta y carpeta lógica.
+Subtle, interruptible feedback; CSS defines the hover/focus/pressed colors.	Animación sutil que se puede interrumpir. CSS define los colores del puntero, foco y pulsación.
+The bearer token authenticates directory calls only.	El token de acceso autentica únicamente las consultas al directorio.
+The budget starts on the worker, not while waiting in the queue.	El plazo empieza al entrar en el trabajador y excluye la espera en cola.
+The controls remain sharp above the blurred background.	Los controles se mantienen nítidos sobre el fondo desenfocado.
+The local compose draft stays in the window.	El borrador del editor local permanece en la ventana.
+The next operation that needs network credentials handles renewal.	La siguiente operación que requiera credenciales de red se encarga de renovarlas.
+The next page has UIDs below	La página siguiente contiene UID inferiores a
+The objects are equal if the other object is of the same class and if all the record components are equal.	Los objetos son iguales cuando pertenecen a la misma clase y coinciden todos los componentes del registro.
+The representation contains the name of the class, followed by the name and value of each of the record components.	El texto contiene el nombre de la clase seguido por los nombres y valores de sus componentes.
+The string must match	El texto debe coincidir
+The subsequent metadata pass runs separately against account keys.	La protección posterior de metadatos se ejecuta aparte y utiliza las claves de cuenta.
+The value is derived from the hash code of each of the record components.	El valor se calcula a partir del código hash de cada componente del registro.
+This is a functional interface and can therefore be used as the assignment target for a lambda expression or method reference.	Esta interfaz funcional puede usarse como tipo de destino para una expresión lambda o una referencia a método.
+Thrown when an AES-256-GCM encryption/decryption operation fails, or when the OS-native keyring (Windows Credential Manager / macOS Keychain / Linux Secret Service) cannot store or retrieve a key.	Se lanza cuando falla el cifrado o descifrado AES-256-GCM o cuando el almacén de claves del sistema no puede guardar o recuperar una clave.
+Tint the original raster's alpha mask with the button's current text color.	Aplica el color de texto actual del botón a la máscara alfa de la imagen original.
+Tokens go only to people.googleapis.com, never to photo hosts.	El token se envía únicamente a people.googleapis.com. La descarga de fotos se realiza sin token.
+Tracks one asynchronous operation and the session version that owns its result.	Sigue una operación asíncrona y la versión de sesión a la que pertenece el resultado.
+Transfers ownership of an assembled context to this adapter.	Transfiere la propiedad del contexto ensamblado a este adaptador.
+Transforms untrusted message content, validates addresses and authenticates encrypted fields.	Transforma contenido no confiable, valida direcciones y autentica campos cifrados.
+Translates user actions and versioned backend results into immutable window state.	Convierte las acciones del usuario y los resultados del backend asociados a una versión en estado de ventana inmutable.
+Typed async boundary, replaceable in presentation tests without running JavaFX.	Interfaz asíncrona tipada que las pruebas de presentación pueden sustituir sin iniciar JavaFX.
+Unrelated files in the data directory count against the budget but are never deleted.	Los archivos ajenos del directorio de datos cuentan para el límite y se conservan durante la limpieza.
+Updates the DOM in place for another HTML snapshot of the same mail ID.	Actualiza el DOM existente para mostrar otra instantánea HTML del mismo mensaje.
+Upgrades SQLite structure before account recovery and per-record metadata migration.	Actualiza la estructura de SQLite antes de recuperar las cuentas y migrar los metadatos por registro.
+Upgrades the structural schema and user_version in one transaction.	Actualiza la estructura del esquema y user_version en una transacción.
+Used only by the avatar worker; session transitions drain that worker before deleting keys.	De uso exclusivo del trabajador de fotos. Las transiciones de sesión esperan a que termine antes de eliminar claves.
+Validates and normalizes the outgoing request before a submission can enter the outbox.	Valida y normaliza el mensaje saliente antes de registrarlo en la cola de envío.
+Values exchanged by the mail transport, persistence layer and presentation layer.	Valores que intercambian el transporte de correo, la persistencia y la presentación.
+Verifies the signed ID token for the configured OAuth client before deriving the account identity.	Verifica el token de identidad firmado para el cliente OAuth configurado antes de obtener la identidad de la cuenta.
+Version-zero rows remain in legacy_* tables, encrypted with their original keys.	Las filas de la versión cero permanecen en tablas legacy_* con sus claves de cifrado originales.
+Waiting for the lock consumes the supplied deadline.	La espera del bloqueo consume tiempo del plazo recibido.
+a clone of this object, except with this updated property (returns	una copia de este objeto con la propiedad actualizada (devuelve
+a hash code value for this object	el código hash del objeto
+a string representation of this object	una representación textual del objeto
+an array containing the constants of this enum class, in the order they are declared	un arreglo con las constantes de la enumeración en orden de declaración
+an identifier used to declare an enum constant in this class. (Extraneous whitespace characters are not permitted.)	con un identificador de constante de esta enumeración. Se excluyen espacios adicionales.
+if an identical value is passed).	si se proporciona un valor idéntico).
+if this object is the same as the	si este objeto es igual al
+in class	en la clase
+in interface	en la interfaz
+local headers and an indication of whether more provider data is needed	los encabezados locales y un indicador de si se necesitan más datos del proveedor
+record class.	.
+record component	del registro
+record component.	del registro.
+the decoded content, or null when the header exists and the body is absent	el contenido descifrado, o null si existe el encabezado y falta el cuerpo
+the delivery state known after this attempt, including uncertain outcomes	el estado de entrega conocido tras el intento, incluidos los resultados inciertos
+the enum constant with the specified name	la constante de la enumeración con el nombre indicado
+the value of the	el valor del componente

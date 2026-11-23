@@ -1,6 +1,6 @@
 # Configuración y límites de ejecución
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -37,6 +37,16 @@ classDiagram
         +cancel() void
         +check() void
     }
+    class StorageBudget {
+        +databaseLimit() long
+        +cleanupLimit() long
+    }
+    class ImageSettings {
+        +automatic() boolean
+        +save(boolean enabled) void
+    }
+    MailWindow --> ImageSettings
+    SqliteStorage --> StorageBudget
     EnvConfig ..> ProviderConfig : construye
     ProviderConfig --> OAuthProvider
     ApplicationCoordinator ..> AppConstants
@@ -65,6 +75,8 @@ classDiagram
 | AES_KEY_SIZE_BITS                               | 256             |
 | MAX_BODY_BYTES                                  | 1 MiB           |
 | MAX_INLINE_IMAGE_BYTES / MAX_INLINE_TOTAL_BYTES | 512 KiB / 2 MiB |
+| MAX_INLINE_TOTAL_PIXELS                         | 16 777 216 por mensaje |
+| StorageBudget (aplicación y datos)              | 2 000 000 000 bytes |
 | MAX_MIME_PARTS / MAX_HTML_NODES                 | 256 / 20 000    |
 
 Son límites configurados, no resultados de rendimiento. En `ApplicationCoordinator.submit` y las tareas de las fachadas, el plazo se crea al comenzar la ejecución: **la espera en cola no se descuenta**. Los pasos de una operación reciben el plazo restante; la segunda fase de imágenes dispone de una operación y un plazo propios. Una cancelación solicita interrupción, pero no deshace efectos ya realizados.

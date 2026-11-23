@@ -4,6 +4,7 @@ import com.juanpablo.evermail.model.*;
 import java.sql.*;
 import java.util.*;
 
+/** Reads and replaces the recipients belonging to a mail row or an outbox submission. */
 public class RecipientDAO {
     private final MetadataCipher metadata;
     public RecipientDAO() { this(null); }

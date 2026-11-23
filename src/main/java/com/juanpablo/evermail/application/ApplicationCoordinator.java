@@ -67,6 +67,12 @@ public final class ApplicationCoordinator {
         prefetch(version, headers, false);
     }
     public synchronized void clearPrefetch() { prefetch.clear(); }
+    /**
+     * Queues bodies belonging to the active account. A refresh replaces pending IDs and pagination appends them.
+     * @param version session version captured when the page was requested
+     * @param headers candidate local headers in display order
+     * @param refreshed whether this page replaces the previous selection of pending bodies
+     */
     public synchronized void prefetch(long version, List<MailHeader> headers, boolean refreshed) {
         if (version != session.version() || session.phase() != READY) return;
         if (refreshed) prefetch.clear();

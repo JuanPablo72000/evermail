@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/** Produces the initial safe document and resolves external resources in bounded batches for the reader. */
 public final class MailPresentationService implements AutoCloseable {
     private final ImageProxyClient images;
     private final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 30, TimeUnit.SECONDS,
@@ -27,6 +28,7 @@ public final class MailPresentationService implements AutoCloseable {
             throw new IllegalStateException("Interrupted while stopping image workers", interrupted);
         }
     }
+    /** Builds the first displayable body while keeping external image references inert. Embedded, validated MIME images may already be present. */
     public MailPresentation prepareWithoutImages(MailContent content, Deadline deadline) throws EvermailException {
         return prepare(content, deadline, false);
     }

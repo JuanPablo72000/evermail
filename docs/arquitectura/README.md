@@ -1,6 +1,6 @@
 # Arquitectura de Evermail: guía de lectura
 
-Referencia del código revisada el 17 de octubre de 2026. Esta guía explica la implementación actual y sus motivos; las propuestas futuras permanecen separadas en [requisitos](../requisitos/pendientes-versiones.md).
+Referencia del código revisada el 22 de noviembre de 2026. Esta guía explica la implementación actual y sus motivos; las propuestas futuras permanecen separadas en [requisitos](../requisitos/pendientes-versiones.md).
 
 ## Una vista del conjunto
 
@@ -13,9 +13,16 @@ flowchart TD
     adapter --> coordinator["ApplicationCoordinator"]
     coordinator --> access["BackendAccess y BackendContext"]
     access --> services["AuthService, InboxService y MailSendService"]
+    access --> avatar["AvatarService"]
+    avatar --> people["GooglePeopleClient y People API"]
+    avatar --> photos["AvatarRepository"]
+    photos --> sqlite["SQLite local"]
+    window --> settings["ImageSettings"]
     services --> repositories["Repositorios"]
+    repositories --> storage["TransactionManager, InboxCachePolicy y SqliteStorage"]
+    storage --> budget["StorageBudget"]
     repositories --> dao["DAO y Sql"]
-    dao --> sqlite["SQLite local"]
+    dao --> sqlite
     repositories --> crypto["SecurityUtil y KeyStoreService"]
     services --> gateways["OAuthGateway y MailGateway"]
     gateways --> providers["Google y Microsoft"]

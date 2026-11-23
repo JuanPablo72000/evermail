@@ -7,6 +7,7 @@ import com.juanpablo.evermail.service.MailPresentationService;
 import java.util.*;
 import java.util.concurrent.CompletionStage;
 
+/** Routes view requests to the current session and schedules prefetch only for the mailbox revision that produced the page. */
 public final class CoordinatedPresentationBackend implements PresentationBackend {
     private final ApplicationCoordinator coordinator;
     private final MailPresentationService presentations = new MailPresentationService();
@@ -20,6 +21,7 @@ public final class CoordinatedPresentationBackend implements PresentationBackend
         return mailbox(MailFolder.INBOX, action, cursor);
     }
     public synchronized void mailboxChanged() { mailboxRevision.incrementAndGet(); coordinator.clearPrefetch(); }
+    /** Captures the folder revision before submitting work so a late page cannot refill a newer folder's prefetch queue. */
     public OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
         long version = session().version();
         long revision = mailboxRevision.get();

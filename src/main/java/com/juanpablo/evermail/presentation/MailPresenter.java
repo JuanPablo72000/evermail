@@ -138,6 +138,7 @@ public final class MailPresenter {
         if (available() && !inboxBusy) beginInbox(InboxAction.CACHE);
     }
 
+    /** Drops the previous list, reader and pending prefetch when switching provider mailboxes. The local compose draft stays in the window. */
     public synchronized void selectFolder(MailFolder next) {
         if (!available()) return;
         Objects.requireNonNull(next);
@@ -414,6 +415,7 @@ public final class MailPresenter {
     }
     private void cancelAll() { for (Slot slot : Slot.values()) cancel(slot); }
 
+    /** Rechecks the request slot and session version on the dispatcher because cancellation can race with a queued completion. */
     private <T> void bind(Slot slot, OperationHandle<T> task, Consumer<OperationResult<T>> accept) {
         cancel(slot);
         long revision = revisions.get(slot);

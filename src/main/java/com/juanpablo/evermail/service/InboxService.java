@@ -6,6 +6,7 @@ import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.repository.MailRepository;
 import java.util.UUID;
 
+/** Loads headers and bodies for the selected provider mailbox, sharing account locking and encrypted storage with foreground and prefetch callers. */
 public class InboxService {
     private final MailGateway gateway;
     private final MailRepository mails;
@@ -80,6 +81,7 @@ public class InboxService {
     public void closeReader(UUID mailId) { mails.releaseBody(mailId); }
     public void selectReader(UUID mailId) { mails.protectBody(mailId); }
 
+    /** Returns a cached body or fetches it with a disk reservation and the stored mailbox identity. Prefetch can call this without marking the message read. */
     public MailContent loadContent(UUID accountId, UUID mailId, Deadline deadline) throws EvermailException {
         return loadContent(accountId, mailId, deadline, false);
     }

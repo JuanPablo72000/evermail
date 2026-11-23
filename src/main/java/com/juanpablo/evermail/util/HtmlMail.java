@@ -17,6 +17,14 @@ public final class HtmlMail {
         return sanitize(raw, resolver, null, false, deadline);
     }
 
+    /**
+     * Rebuilds untrusted message HTML with the configured resource resolvers.
+     * @param raw message fragment before sanitization
+     * @param resolver resolver for embedded images
+     * @param remote optional resolver for externally hosted images
+     * @param preserveRemote whether unresolved external images may retain inert references for a later pass
+     * @param deadline remaining budget for the transformation
+     */
     public static SafeBody sanitize(String raw, ImageResolver resolver, ImageResolver remote,
                                     boolean preserveRemote, Deadline deadline) throws Exception {
         deadline.check();

@@ -6,6 +6,7 @@ import com.juanpablo.evermail.model.OAuthProvider;
 import io.github.cdimascio.dotenv.Dotenv;
 import java.util.function.Function;
 
+/** Resolves OAuth settings for the requested provider and the optional external-image proxy. */
 public class EnvConfig {
     private final Function<String, String> values;
 

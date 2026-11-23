@@ -4,6 +4,7 @@ import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.ComposeRequest;
 import com.juanpablo.evermail.util.EmailValidator;
 
+/** Validates and normalizes the outgoing request before a submission can enter the outbox. */
 public class ComposeService {
     public ComposeRequest validate(ComposeRequest request) throws ValidationException {
         if (request == null || request.getAccountId() == null || request.getSubmissionId() == null) {

@@ -1,6 +1,6 @@
 # Reglas de navegación
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -43,7 +43,10 @@ stateDiagram-v2
     RECOVERY --> LOADING : reintentar
     LOGIN --> INBOX : acceso o retorno a sesion previa
     INBOX --> LOGIN : iniciar reautorizacion
+    INBOX --> INBOX : cambiar carpeta
     INBOX --> READER : abrir correo
+    READER --> READER : anterior o siguiente cargado
+    READER --> INBOX : cambiar carpeta
     READER --> INBOX : volver
     INBOX --> LOADING : confirmar logout
     INBOX --> CLOSED : cerrar aplicacion
@@ -52,6 +55,6 @@ stateDiagram-v2
 
 El dibujo resume recorridos; la tabla determina la resolución exacta de cada fase. El cierre de aplicación es posible desde cualquier ruta: se dibuja desde INBOX para no repetir la misma transición. Logout también puede solicitarse desde el lector. Un acceso fallido sin sesión previa permanece en LOGIN.
 
-La redacción es un panel de la vista principal, no una ruta COMPOSE. CLOSED invalida la sesión visual, pero el futuro de cierre aún puede estar esperando recursos: no significa por sí solo que la limpieza terminó.
+La ruta INBOX aloja Entrada, Enviados y Borradores. La carpeta activa pertenece a `MailViewState.Inbox`. Configuración se abre como diálogo. La redacción es un panel de la vista principal, no una ruta COMPOSE. CLOSED invalida la sesión visual, pero el futuro de cierre aún puede estar esperando recursos: no significa por sí solo que la limpieza terminó.
 
 Fuente: [NavigationRules](../../../src/main/java/com/juanpablo/evermail/navigation/NavigationRules.java) y [SessionSnapshot](../../../src/main/java/com/juanpablo/evermail/application/SessionSnapshot.java).

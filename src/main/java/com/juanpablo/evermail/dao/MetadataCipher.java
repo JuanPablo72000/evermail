@@ -35,6 +35,7 @@ public final class MetadataCipher {
             try { return security.decrypt(value, key, new CryptoContext(account, record, "metadata." + field)); }
             catch (Exception failure) { throw new SQLException("Cannot authenticate private metadata", failure); }
         }
+        /** Derives the recipient index from the account key, parent record and normalized address. Rebuilding a different parent requires a new index. */
         public String addressKey(UUID record, String address) throws SQLException {
             try {
                 Mac mac = Mac.getInstance("HmacSHA256");

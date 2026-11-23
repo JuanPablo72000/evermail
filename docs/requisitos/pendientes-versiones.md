@@ -17,7 +17,7 @@ los contactos de Google se incorporan al alcance autorizado. Véase la
 cuenta propia y la integración de fotos con Microsoft siguen pendientes.
 
 - Incorporar el envío de adjuntos junto con mensajes de texto plano. Incluir selector de archivos, drag and drop y lista con nombre, tamaño y opción de quitar archivos. La integración debe contemplar validación, conservación de archivos para la cola de envío y reintentos, y limpieza posterior.
-- Hacer funcional la pestaña **Enviados**, para consultar los correos enviados.
+Desde el 16 de noviembre, **Enviados** y **Borradores** permiten consultar esas carpetas en el proveedor. [Funcionamiento y límites](../desarrollo/enviados-y-borradores.md)
 
 ## Fix futuro, no crítico
 

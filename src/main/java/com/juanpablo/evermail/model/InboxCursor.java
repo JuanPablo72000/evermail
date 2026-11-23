@@ -6,6 +6,7 @@ import lombok.ToString;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Continuation for a single account and mailbox generation. The next page has UIDs below {@code beforeUid}. */
 @Value
 @With
 @ToString(onlyExplicitlyIncluded = true)

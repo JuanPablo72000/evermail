@@ -50,6 +50,7 @@ public final class SafeMailBody extends StackPane {
         getChildren().setAll(text);
     }
 
+    /** Updates the DOM in place for another HTML snapshot of the same mail ID. A new message or mode resets the renderer. */
     public void show(MailPresentation presentation, BodyMode requestedMode) {
         if (current == presentation && mode == requestedMode) return;
         if (current != null && presentation != null && htmlActive && mode == BodyMode.HTML

@@ -1,6 +1,6 @@
 # Servicios y adaptadores de infraestructura
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -21,6 +21,8 @@ classDiagram
     }
     class InboxService {
         +readCached(UUID accountId, InboxCursor cursor) InboxPage
+        +refreshMailbox(accountId, folder, deadline) InboxPage
+        +loadMore(accountId, folder, cursor, deadline) InboxPage
         +refresh(UUID accountId, Deadline deadline) InboxPage
         +loadMore(UUID accountId, InboxCursor cursor, Deadline deadline) InboxPage
         +openHeader(UUID accountId, UUID mailId) MailHeader
@@ -40,9 +42,15 @@ classDiagram
     }
     class MailGateway {
         <<interface>>
+        +openMailbox(accountId, folder, deadline) InboxSession
         +openInbox(UUID accountId, Deadline deadline) InboxSession
         +openSmtp(UUID accountId, Deadline deadline) SmtpSession
     }
+    BackendContext --> AvatarService
+    AvatarService --> AvatarRepository
+    AvatarService --> GooglePeopleClient
+    AvatarService --> AuthService
+    StartupService --> MetadataMigration
     BackendContext --> StartupService
     BackendContext --> AuthService
     BackendContext --> InboxService
@@ -118,10 +126,13 @@ classDiagram
     MailSessionProvider ..> SmtpSession
     InboxSession <|.. ImapInbox
     SmtpSession <|.. SmtpTransport
+    MailSessionProvider ..> ImapFolders : resuelve carpeta
+    MailSessionProvider ..> BoundedImapSocketFactory
+    BoundedImapSocketFactory ..> BoundedImapInput : limita antes de Angus
     ImapInbox ..> HybridMime
 ```
 
-`ImapInbox` y `SmtpTransport` son clases anidadas de `MailSessionProvider`. `Outcome` pertenece a `SmtpSession` y distingue ACCEPTED, REJECTED y UNKNOWN. La conexión IMAP se presta exclusivamente y se conserva hasta 30 s de inactividad; sus temporizadores llevan generación para evitar cierres de un préstamo posterior. SMTP usa STARTTLS y OAuth; IMAP usa TLS, READ_ONLY y PEEK.
+`ImapInbox` y `SmtpTransport` son clases anidadas de `MailSessionProvider`. `Outcome` pertenece a `SmtpSession` y distingue ACCEPTED, REJECTED y UNKNOWN. La conexión IMAP se presta exclusivamente y se conserva hasta 30 s de inactividad; sus temporizadores llevan generación para evitar cierres de un préstamo posterior. SMTP usa STARTTLS y OAuth; IMAP usa TLS, READ_ONLY y PEEK. El préstamo comprueba la identidad de la cuenta y la carpeta. Entrada se abre por nombre estándar. Para Enviados y Borradores, `ImapFolders` resuelve el atributo de uso especial o un nombre completo conocido. Una carpeta no identificable produce `IMAP_FOLDER_NOT_FOUND`.
 
 ## Preparación del correo
 

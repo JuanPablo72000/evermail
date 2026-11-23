@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
+/** Serializes operations on the same account, including credential changes and work using its mail transport. */
 public class AccountCoordinator {
     private final ConcurrentHashMap<UUID, ReentrantLock> locks = new ConcurrentHashMap<>();
 
@@ -15,6 +16,7 @@ public class AccountCoordinator {
         T run() throws EvermailException;
     }
 
+    /** Holds the account's reentrant lock for the full callback, including any network I/O. Waiting for the lock consumes the supplied deadline. */
     public <T> T exclusive(UUID accountId, Deadline deadline, Work<T> work) throws EvermailException {
         ReentrantLock lock = locks.computeIfAbsent(accountId, ignored -> new ReentrantLock(true));
         try {

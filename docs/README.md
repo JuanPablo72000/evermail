@@ -1,53 +1,15 @@
 # Documentación de Evermail
 
-Esta carpeta contiene documentación para ti: requisitos, diseño, guías de uso y
-resultados de verificación. Las instrucciones de trabajo del agente se mantienen
-en AGENTS.md, fuera de docs.
+**[Manual de Evermail en español](manual/es.md) · [Evermail handbook in English](manual/en.md)**
 
-## Organización y estado
-
-| Área                                               | Contenido disponible                                                                    | Documentación pendiente                                                            |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [Requisitos](requisitos/requisitos-del-sistema.md) | Primera versión de requisitos y [funciones futuras](requisitos/pendientes-versiones.md) | Resolver las decisiones abiertas y revisar los criterios con la interfaz terminada |
-| Arquitectura                                       | [Guía de arquitectura](arquitectura/README.md), diagramas, flujos y decisiones          | Ampliar la referencia conforme cambie la implementación                            |
-| Datos                                              | [Diagrama ER](datos/diagramas/er-diagram.md)                                            | Diccionario de datos                                                               |
-| Pruebas                                            | [Escenarios de integración](pruebas/integracion.md)                                     | Plan general, trazabilidad completa y validación con proveedores reales            |
-| Referencia del código                              | Código fuente y comentarios existentes                                                  | Referencia Javadoc completa por paquete y clase                                    |
-| Desarrollo                                         | Instrucciones básicas en el [README principal](../README.md)                            | Guía completa de instalación, configuración y desarrollo                           |
-| Usuario                                            | Guías de configuración, lector y previsualización                                       | Manual de usuario completo                                                         |
-
-Una carpeta o un diagrama por sí solos no indican que un manual esté terminado.
-Los diagramas y las guías de arquitectura se contrastaron con el código el
-17 de octubre de 2026. Describen la implementación, separan límites actuales de
-propuestas futuras y explican las decisiones de los flujos más complejos.
-
-```text
-docs/
-├── README.md
-├── requisitos/
-│   ├── requisitos-del-sistema.md
-│   └── pendientes-versiones.md
-├── arquitectura/
-│   ├── README.md                 # Mapa de capas y recorrido de aprendizaje
-│   ├── sesion-y-concurrencia.md
-│   ├── lectura-y-cache.md
-│   ├── envio-y-recuperacion.md
-│   ├── persistencia-y-seguridad.md
-│   ├── sintaxis-diagramas.md
-│   └── diagramas/                # UML por responsabilidad
-├── datos/
-│   └── diagramas/                # Diagrama ER existente
-├── pruebas/
-│   └── integracion.md
-└── desarrollo/                  # Guías de configuración y uso
-```
-
-## Orden de lectura
-
-1. Leer los requisitos para conocer el alcance y los criterios de aceptación.
-2. Recorrer la [guía de arquitectura](arquitectura/README.md) y sus diagramas para entender las piezas, sus relaciones y sus motivos.
-3. Consultar las pruebas para distinguir lo comprobado de lo pendiente.
-4. Consultar las guías de desarrollo para configurar y utilizar la aplicación.
+| Para encontrar | Abrir |
+|---|---|
+| Qué hace la aplicación, cómo configurarla y dónde empezar a leer el código | [Español](manual/es.md) · [English](manual/en.md) |
+| JDK, dependencias, lenguajes, herramientas y versiones | [Inventario bilingüe](manual/tecnologias.md) |
+| Qué clase interviene en un flujo | [Mapa de paquetes](arquitectura/README.md) · [Flujos de la ventana](desarrollo/flujos-evermail.md) |
+| Campos, claves y relaciones del esquema 5 | [Modelo entidad-relación y diccionario](datos/diagramas/er-diagram.md) |
+| Tipos, firmas y contratos Java | Ejecutar `.\gradlew.bat javadoc` y abrir la referencia en [español](../build/docs/javadoc/index.html) o [inglés](../build/docs/javadoc/en/index.html) |
+| Alcance, pruebas y funciones aplazadas | [Requisitos](requisitos/requisitos-del-sistema.md) · [Integración](pruebas/integracion.md) · [Pendientes](requisitos/pendientes-versiones.md) |
 
 ## Diagramas de clases
 
@@ -69,6 +31,9 @@ docs/
 ## Guías para usar y configurar Evermail
 
 - [Configurar OAuth y ejecutar la aplicación](desarrollo/configuracion-oauth.md)
+- [Enviados y Borradores](desarrollo/enviados-y-borradores.md)
+- [Fotos de remitentes](desarrollo/fotos-remitentes.md)
+- [Configuración de imágenes externas](desarrollo/configuracion-imagenes.md)
 - [Configurar el proxy de imágenes](desarrollo/proxy-imagenes.md)
 - [Formato y compatibilidad del lector](desarrollo/lector-correo.md)
 - [Previsualizar la interfaz](desarrollo/previsualizar-interfaz.md)

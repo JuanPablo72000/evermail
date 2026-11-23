@@ -1,108 +1,113 @@
 # Modelo entidad-relación de SQLite
 
-Referencia revisada el 17 de octubre de 2026 frente a `schema.sql` y `DatabaseMigrator`. Representa las seis tablas del esquema activo, versión 2; las tablas `legacy_*` conservadas durante una migración no se mezclan con este modelo.
+Evermail 1.0.0 usa siete tablas activas en el esquema 5. El diagrama muestra las columnas físicas y la cardinalidad que permite SQLite. Una base migrada puede conservar además tablas de archivo con el prefijo `legacy_`. [Definición SQL](../../../src/main/resources/db/schema.sql) · [Migración a v5](../../../src/main/resources/db/migrate-mailbox-v5.sql)
 
 ```mermaid
 erDiagram
     account {
-        TEXT id_account PK "UUID"
-        TEXT provider "GOOGLE o MICROSOFT"
-        TEXT provider_subject "Identidad estable del proveedor"
-        TEXT email "Direccion de la cuenta"
+        TEXT id_account PK
+        TEXT provider
+        TEXT provider_subject
+        TEXT email
         TEXT display_name
-        TEXT key_ref UK "Referencia opaca al almacen de claves"
+        TEXT key_ref UK
         TEXT access_token_cipher
         TEXT refresh_token_cipher
-        INTEGER token_expires_at "Epoch UTC en milisegundos"
-        TEXT status "PROVISIONING ACTIVE REAUTH_REQUIRED DISCONNECTING"
+        INTEGER token_expires_at
+        TEXT status
+    }
+    avatar_cache {
+        TEXT id_account PK, FK
+        TEXT sender_id PK
+        BLOB photo_cipher
+        INTEGER expires_at
+        INTEGER updated_at
     }
     inbox_state {
         TEXT id_account PK, FK
+        TEXT folder PK
+        TEXT mailbox_name
         INTEGER uid_validity
         INTEGER oldest_fetched_uid
         INTEGER newest_fetched_uid
-        INTEGER has_more "Booleano 0 o 1"
+        INTEGER has_more
         INTEGER last_synced_at
     }
     mail {
-        TEXT id_mail PK "UUID"
+        TEXT id_mail PK
         TEXT id_account FK
-        TEXT direction "INBOX o SENT"
+        TEXT direction
+        TEXT mailbox_name
         INTEGER remote_uid
         INTEGER uid_validity
-        TEXT message_id "Cabecera MIME, no clave unica"
-        TEXT outbound_id FK, UK "Nulo para recibidos"
+        TEXT message_id
+        TEXT outbound_id FK, UK
         TEXT sender_email
         TEXT sender_name
         TEXT subject
-        INTEGER occurred_at "Epoch UTC en milisegundos"
-        TEXT body_cipher "Texto o sobre híbrido cifrado, carga diferida"
-        INTEGER body_format "0 texto anterior, 1 sobre HTML/texto"
-        INTEGER is_read "Booleano 0 o 1"
+        INTEGER occurred_at
+        TEXT body_cipher
+        INTEGER body_format
+        INTEGER metadata_version
+        INTEGER is_read
     }
     mail_recipient {
         TEXT id_mail PK, FK
-        TEXT address_key PK "Direccion normalizada"
+        TEXT address_key PK
         TEXT email
         TEXT display_name
-        TEXT recipient_type "TO CC BCC"
+        TEXT recipient_type
     }
     outbox_message {
-        TEXT id_outbox PK "UUID, idempotencia local"
+        TEXT id_outbox PK
         TEXT id_account FK
-        TEXT message_id UK "Generado una vez antes de SMTP"
+        TEXT message_id UK
         TEXT subject
         TEXT body_cipher
-        TEXT state "PENDING SENDING ACCEPTED RECORDED FAILED UNKNOWN"
+        TEXT state
         INTEGER created_at
         INTEGER updated_at
         TEXT last_error_code
+        INTEGER metadata_version
     }
     outbox_recipient {
         TEXT id_outbox PK, FK
         TEXT address_key PK
         TEXT email
-        TEXT recipient_type "TO CC BCC"
+        TEXT recipient_type
     }
-    account ||--o| inbox_state : sincroniza
-    account ||--o{ mail : conserva
+    account ||--o{ avatar_cache : conserva
+    account ||--o{ inbox_state : sincroniza
+    account ||--o{ mail : posee
     account ||--o{ outbox_message : origina
-    mail ||--o{ mail_recipient : destinatarios
-    outbox_message ||--|{ outbox_recipient : destinatarios
-    outbox_message |o--o| mail : produce_enviado
+    mail ||--o{ mail_recipient : tiene
+    outbox_message ||--o{ outbox_recipient : tiene
+    outbox_message |o--o| mail : produce
 ```
 
-## Qué representa cada tabla
+## Diccionario y restricciones
 
-| Tabla            | Responsabilidad                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| account          | Identidad local, estado y tokens cifrados; `key_ref` referencia una clave externa. |
-| inbox_state      | Intervalo de UID que se ha inspeccionado y si quedan páginas remotas.              |
-| mail             | Encabezados INBOX o SENT y cuerpo cifrado opcional.                                |
-| mail_recipient   | Destinatarios del correo local, incluido nombre cuando está disponible.            |
-| outbox_message   | Intento de envío y estado duradero para evitar repeticiones inseguras.             |
-| outbox_recipient | Destinatarios del intento; esta tabla no almacena `display_name`.                  |
+| Tabla | Qué identifica una fila | Cómo se interpreta |
+|---|---|---|
+| `account` | UUID local. La pareja proveedor y sujeto es única. | Identidad, estado, referencia de clave y credenciales cifradas. Una cuenta ACTIVE exige ambos tokens y su vencimiento. |
+| `avatar_cache` | Cuenta y UUID derivado de la dirección del remitente | Miniatura cifrada o ausencia cacheada. Las fechas controlan caducidad y retirada. |
+| `inbox_state` | Cuenta y carpeta lógica | Nombre remoto, UIDVALIDITY, cobertura de UID, paginación y última sincronización. Puede existir una fila por cada una de las tres carpetas. |
+| `mail` | UUID local | Un mensaje remoto tiene UID y generación positivos, además de carpeta y nombre de buzón. El enviado local tiene dirección SENT y un `outbound_id`. Un cuerpo NULL indica que solo se conserva el encabezado. |
+| `mail_recipient` | Mensaje y clave de dirección | Dirección, nombre opcional y rol TO, CC o BCC. Para filas protegidas, la clave de búsqueda es un HMAC ligado a la cuenta y al mensaje. |
+| `outbox_message` | UUID del intento de envío | ID de mensaje SMTP único y estable, asunto, cuerpo, estado duradero y último código de error. Permite terminar el registro local tras una interrupción. |
+| `outbox_recipient` | Intento y clave de dirección | Dirección y rol del destinatario en el intento de envío. La aplicación exige destinatarios al preparar el intento. |
 
-## Restricciones físicas y reglas de aplicación
+El índice único parcial de correo remoto abarca `(id_account, direction, mailbox_name, uid_validity, remote_uid)` para filas con UID. Un mismo UID puede aparecer en dos carpetas. Las referencias a cuenta y a destinatarios usan borrado en cascada. El enlace opcional y único `mail.outbound_id` usa RESTRICT para proteger el intento de envío. Los tiempos enteros se guardan en milisegundos desde la época Unix.
 
-- PK identifica una fila, FK referencia otra y UK señala una clave única. Las PK dobles de destinatarios son compuestas: identificador del correo/intento y `address_key`.
-- `account` tiene UNIQUE(provider, provider_subject). La identidad validada se basa en emisor y sujeto, no en el correo mutable. ACTIVE exige tokens y expiración no nulos; los estados de alta o desconexión permiten su ausencia.
-- `mail.sender_email` admite NULL en SQL, igual que `sender_name`, `message_id` y `body_cipher`. El asunto y la fecha son obligatorios. `body_cipher=NULL` significa que no hay cuerpo disponible, no un mensaje vacío.
-- El CHECK de `mail` distingue INBOX de SENT. Los repositorios y el transporte verifican identidades remotas positivas. **SQLite acepta un CHECK cuyo resultado sea NULL**: el esquema no declara `remote_uid` y `uid_validity` como NOT NULL, así que el CHECK por sí solo no prueba esa positividad frente a cualquier inserción SQL externa.
-- El índice parcial único de INBOX es `(id_account, uid_validity, remote_uid)`. `outbound_id` es único para vincular cada intento con como máximo un SENT. La pertenencia a la misma cuenta y el registro de la dirección SENT se controlan en el repositorio; no hay una FK compuesta que lo imponga por sí sola.
-- El dibujo expresa que un intento listo tiene destinatarios. Esa condición se valida al preparar el envío; una FK no garantiza por sí misma que el padre tenga al menos un hijo.
-- Los booleanos y enumeraciones tienen CHECK. Las FK de cuenta y destinatarios usan CASCADE; `mail.outbound_id` usa RESTRICT. Por eso la eliminación completa de una cuenta retira primero correos que referencian outbox.
-- `inbox_state` puede no existir antes de cargar la bandeja. Sus límites y fecha admiten NULL en el esquema; la ruta normal guarda valores completos al confirmar una página.
-- Las fechas son epoch UTC en milisegundos. La bandeja se ordena por UID; el transporte toma fecha recibida y, si falta, la hora actual. SENT toma la fecha registrada de aceptación.
+## Evolución del esquema y vida de los datos
 
-## Cuerpos, caché y migraciones
+| Versión | Cambio |
+|---|---|
+| 2 | `body_format` distingue texto anterior y sobre JSON cifrado con texto y HTML. La versión de las referencias de imágenes se guarda dentro del sobre. |
+| 3 | `avatar_cache` incorpora las miniaturas y su caducidad. |
+| 4 | `metadata_version` permite cifrar de forma reanudable el asunto, el remitente, el ID de mensaje recibido y los datos de destinatarios. Cada fila se confirma junto con sus destinatarios. |
+| 5 | Se separan carpetas e identidades remotas y se reconstruyen las tablas afectadas dentro de una transacción, conservando los cuerpos cifrados y los envíos previos. |
 
-`body_format=0` conserva texto cifrado; `body_format=1` guarda un sobre JSON cifrado con texto, HTML, indicador de imágenes y `imageReferencesVersion`. Esta última versión va dentro del sobre, no es otra columna. La migración 1→2 añade `body_format` sin reescribir cuerpos existentes.
+La identidad de cuenta, los nombres de carpeta, UID, fechas, indicadores, estados e ID SMTP de outbox siguen siendo datos operativos visibles. Las claves de cuenta se guardan en el almacén del sistema. Los índices parciales de `metadata_version=0` permiten localizar los registros por migrar. [Persistencia y seguridad](../../arquitectura/persistencia-y-seguridad.md)
 
-El esquema no cifra toda SQLite. Tokens y cuerpos están cifrados; asuntos, direcciones, fechas y otros metadatos permanecen legibles. Los detalles están en [persistencia y seguridad](../../arquitectura/persistencia-y-seguridad.md).
-
-Al cerrar la ventana se elimina INBOX, sus destinatarios y `inbox_state`; se conservan cuenta, claves, SENT y outbox. El arranque repite la limpieza para recuperar cierres forzados. Por tanto, la caché de bandeja no es un archivo de correo entre ejecuciones. El presupuesto físico total de 2 GB sigue pendiente.
-
-La migración de bases antiguas renombra tablas a `legacy_*` y preserva datos. `LegacyImporter` importa cuentas y ofrece lectura de encabezados/cuerpos archivados sin inventar UID remotos. No es una incorporación automática de todo el correo antiguo a INBOX.
-
-Fuentes: [schema.sql](../../../src/main/resources/db/schema.sql), [DatabaseMigrator](../../../src/main/java/com/juanpablo/evermail/repository/DatabaseMigrator.java), [repositorios](../../arquitectura/diagramas/uml-repositories.md).
+Al iniciar y cerrar la ventana se eliminan Entrada, Borradores, sus destinatarios, sus cursores y las fotos de sesión. Enviados y outbox se conservan. Bajo presión de espacio puede retirarse el cuerpo regenerable de cualquier carpeta remota. La copia local confirmada de un envío permanece protegida. [Política de almacenamiento](../../desarrollo/descarga-y-limpieza.md)

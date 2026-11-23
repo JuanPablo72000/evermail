@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 
+/** Builds an identity from provider-signed claims for the expected client and authorization request. */
 public class OidcTokenValidator {
     @FunctionalInterface
     public interface KeySource {
@@ -28,6 +29,13 @@ public class OidcTokenValidator {
         this.clock = clock;
     }
 
+    /**
+     * Verifies the signed ID token for the configured OAuth client before deriving the account identity.
+     * @param token compact ID token received during code exchange
+     * @param config expected provider and client audience
+     * @param nonce nonce from the authorization request
+     * @param deadline remaining time for provider key retrieval
+     */
     public Identity validate(String token, ProviderConfig config, String nonce, Deadline deadline) throws EvermailException {
         try {
             if (token == null || token.length() > 65536) {

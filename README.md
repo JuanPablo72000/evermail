@@ -4,19 +4,20 @@ Evermail es un cliente de correo de escritorio desarrollado con **Java 21 y Java
 
 La aplicación se comunica directamente con los proveedores: OAuth2 para autorizar el acceso e IMAP/SMTP para recibir y enviar correo. Las imágenes externas de los mensajes se descargan mediante un [proxy de Azure configurable](docs/desarrollo/proxy-imagenes.md).
 
-## Alcance del MVP
+**Documentación de la versión 1.0.0** · [Manual en español](docs/manual/es.md) · [English handbook](docs/manual/en.md) · [Diagramas](docs/arquitectura/README.md)
+
+## Funciones disponibles
 
 La [especificación de requisitos del sistema](docs/requisitos/requisitos-del-sistema.md) desarrolla este alcance con criterios de aceptación y decisiones abiertas. Es un borrador inicial para revisión.
 
 - Iniciar sesión mediante OAuth2 y cerrar sesión.
-- Consultar la bandeja de entrada.
+- Consultar Entrada, Enviados y Borradores del proveedor.
 - Leer correos recibidos en HTML seguro o texto, con alternativa de texto disponible.
 - Redactar y enviar correos nuevos en texto plano.
 - Mostrar inicialmente los **50 correos más recientes** de la bandeja.
 - Añadir otros **50 correos** cada vez que se seleccione **Cargar más**.
-- Conservar los correos recibidos y enviados en almacenamiento persistente del dispositivo para reducir solicitudes al proveedor.
-
-Guardar correos enviados no implica una pantalla de enviados en este MVP. Responder, reenviar, gestionar etiquetas y descargar adjuntos no forman parte del alcance mínimo acordado. Existen clases de borradores, etiquetas y adjuntos como infraestructura previa; su presencia no convierte esas funciones en requisitos del MVP.
+- Conservar los envíos locales confirmados y recuperar intentos interrumpidos. Al cerrar la ventana se limpian Entrada, Borradores y fotos de sesión. La caché remota de Enviados permanece disponible.
+- Navegar con Anterior/Siguiente por la carpeta cargada, ver fotos de remitentes Google disponibles y elegir la carga automática o manual de imágenes externas.
 
 ## Rendimiento esperado
 
@@ -40,20 +41,13 @@ Los tiempos de red dependen del proveedor y de la conexión. La interfaz informa
 
 ## Seguridad y privacidad
 
-El diseño evita almacenar contraseñas de correo y utiliza OAuth2 con PKCE. La implementación incluye AES-256-GCM para tokens y cuerpos de correos/borradores, y una clave por cuenta almacenada mediante java-keyring. También existe cifrado de archivos para la infraestructura de adjuntos.
-
-**La base SQLite completa no está cifrada.** Direcciones, asuntos, fechas y otros metadatos permanecen legibles; el cifrado se aplica a campos específicos. Los cuerpos y tokens se descifran en memoria al utilizarlos.
+La autorización utiliza OAuth2 con PKCE y validación OIDC. Los tokens, cuerpos de correo, fotos y metadatos privados de mensajes y destinatarios se protegen con AES-256-GCM y claves por cuenta en el almacén del sistema. SQLite conserva legibles la identidad de cuenta y metadatos operativos como UID, carpetas, fechas y estados. [Modelo de datos](docs/datos/diagramas/er-diagram.md)
 
 La integración conserva PKCE y validación OIDC, exige TLS para el correo y evita mostrar credenciales en la interfaz o errores. El cierre de sesión elimina la cuenta, sus datos dependientes en SQLite y su clave, con recuperación ante fallos. No revoca el consentimiento remoto. Los adjuntos no forman parte del MVP. Consulta las [protecciones y límites de seguridad](docs/desarrollo/configuracion-oauth.md#protecciones-conservadas-y-reforzadas); no se afirma ausencia total de vulnerabilidades.
 
 ## Estado actual
 
-**Alcance de la versión 1.0, actualizado el 4 de noviembre de 2026:** se incorporan
-Anterior/Siguiente en el lector y un límite total de 2 GB con limpieza automática
-de cuerpos antiguos de la caché. Los encabezados permanecen para recuperar el
-contenido al abrirlo otra vez. Consulta [almacenamiento y limpieza](docs/desarrollo/descarga-y-limpieza.md).
-Las demás funciones pendientes se dejan para futuras versiones, incluido resolver
-Microsoft. No se ha generado `.exe` ni instalador para esta versión.
+El esquema 5 y los flujos de almacenamiento y navegación están descritos en el [manual técnico](docs/manual/es.md). El límite de instalación y datos es de 2.000.000.000 bytes.
 
 **Integración de interfaz y backend implementada; Google confirmado por el usuario,
 Microsoft personal con fallos de IMAP/SMTP aún pendientes.**
@@ -64,7 +58,7 @@ Microsoft personal con fallos de IMAP/SMTP aún pendientes.**
 | Pantalla de acceso | FXML adaptable con botones conectados a Google/Microsoft y cancelación de autorización. |
 | Controladores, navegación y pantalla de carga | Arranque, restauración, recuperación y navegación conectados mediante MailWindow y MailPresenter. |
 | OAuth2 y sesiones IMAP/SMTP | Google confirmado por el usuario. Microsoft renueva OAuth pero rechaza IMAP y SMTP. |
-| SQLite, DAO y repositorios | Migraciones y transacciones con pruebas. La versión 2 conserva los cuerpos anteriores y añade almacenamiento híbrido cifrado. |
+| SQLite, DAO y repositorios | Migraciones y transacciones con pruebas. El esquema 5 conserva los cuerpos cifrados y separa identidades y cursores por carpeta. |
 | Sincronización y lectura | Bandeja con caché y lector HTML/texto seguro conectados; Google confirmado por el usuario. |
 | Cargar más | Paginación en bloques de 50; funcionamiento confirmado por el usuario. |
 | Composición y envío | Formulario conectado; estados de aceptación, guardado e incertidumbre diferenciados. |
@@ -116,11 +110,11 @@ Esta dirección describe responsabilidades, no una prohibición absoluta de depe
 
 ## Tecnologías
 
-Java 21 · JavaFX 21.0.6 · Gradle Wrapper 8.13 · Jakarta Mail / Eclipse Angus · SQLite JDBC · dotenv-java · Gson · java-keyring · Lombok · JUnit Jupiter.
+Java 21 · JavaFX 21.0.13 · Gradle Wrapper 8.13 · Jakarta Mail / Eclipse Angus · SQLite JDBC · dotenv-java · Gson · java-keyring · Lombok · JUnit Jupiter.
 
 ## Documentación técnica
 
-El [índice de documentación](docs/README.md) organiza los requisitos, el diseño, las pruebas y las notas técnicas. Los diagramas existentes se han reubicado sin una revisión completa de su vigencia; no sustituyen al futuro manual de arquitectura.
+El [índice de documentación](docs/README.md) organiza los requisitos, el diseño, las pruebas y las notas técnicas. Consulta la [guía de arquitectura](docs/arquitectura/README.md) para recorrer las capas y la [referencia de herramientas y versiones](docs/manual/tecnologias.md) para reproducir el entorno.
 
 - [Modelo de datos ER](docs/datos/diagramas/er-diagram.md)
 - [Modelos Java](docs/arquitectura/diagramas/uml-model.md)
@@ -128,7 +122,7 @@ El [índice de documentación](docs/README.md) organiza los requisitos, el dise�
 - [Repositorios](docs/arquitectura/diagramas/uml-repositories.md)
 - [Servicios](docs/arquitectura/diagramas/uml-service.md)
 - [Fachadas](docs/arquitectura/diagramas/uml-facade.md)
-- [Controladores propuestos](docs/arquitectura/diagramas/uml-controllers.md)
+- [Arranque y lector independiente](docs/arquitectura/diagramas/uml-controllers.md)
 - [Configuración](docs/arquitectura/diagramas/uml-config.md)
 - [Utilidades](docs/arquitectura/diagramas/uml-util.md)
 - [Excepciones](docs/arquitectura/diagramas/uml-exception.md)

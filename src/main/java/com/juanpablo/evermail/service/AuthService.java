@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Coordinates OAuth authorization, key provisioning, credential renewal and recoverable local logout. */
 public class AuthService {
     private final AccountRepository accounts;
     private final KeyStoreService keys;
@@ -90,6 +91,7 @@ public class AuthService {
         });
     }
 
+    /** Checks local credentials and key availability at startup. The next operation that needs network credentials handles renewal. */
     public StartupResult restoreSession(Deadline deadline) throws EvermailException {
         deadline.check();
         for (Account account : accounts.list()) {
@@ -116,6 +118,7 @@ public class AuthService {
         logout(id, Deadline.after(AppConstants.STARTUP_BUDGET));
     }
 
+    /** Marks the account as disconnecting before deleting its key and local records, so startup can finish an interrupted logout. */
     public void logout(UUID id, Deadline deadline) throws EvermailException {
         coordinator.exclusive(id, deadline, () -> {
             Account account = accounts.find(id);

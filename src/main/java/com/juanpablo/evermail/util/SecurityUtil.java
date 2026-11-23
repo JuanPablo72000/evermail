@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 
+/** Encrypts and authenticates local fields with the account key and record context, and reads supported legacy envelopes. */
 public class SecurityUtil {
     private static final SecureRandom RANDOM = new SecureRandom();
 

@@ -9,9 +9,10 @@ respeta el formato admitido que incluye el mensaje.
 
 Las imágenes incrustadas PNG, JPEG y GIF se muestran sin conexiones adicionales.
 Las imágenes externas y los fondos usan el [proxy configurado](proxy-imagenes.md).
-El cuerpo aparece primero; después se incorporan las imágenes automáticamente.
+El cuerpo aparece primero. Las imágenes externas se incorporan automáticamente
+si está activa la preferencia de Configuración, o al pulsar «Cargar imágenes externas».
 Durante esa segunda etapa aparece «Cargando imágenes… Ya puedes leer el correo».
-Si cambias a texto, la llegada de imágenes no cambia tu modo de lectura. Cambiar de
+Al cambiar a texto se cancelan las peticiones pendientes. Cambiar de
 correo o cerrar sesión cancela esa carga y descarta sus resultados tardíos.
 Si una imagen falla, el texto permanece disponible. El servicio de origen puede
 identificar una apertura mediante una URL individual, aunque la petición use la

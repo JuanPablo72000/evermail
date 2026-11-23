@@ -11,6 +11,8 @@
 
 ## 1. Propósito y uso
 
+**Alcance vigente al 22 de noviembre de 2026.** Se incorporaron fotos de remitentes Google, preferencia de imágenes externas, protección de metadatos y consulta independiente de Entrada, Enviados y Borradores. Los criterios iniciales se conservan como referencia histórica donde explican decisiones anteriores. [Manual de la versión](../manual/es.md)
+
 **Actualización de alcance, 4 de noviembre de 2026:** la versión 1.0 añade
 Anterior/Siguiente en el lector, dentro de los mensajes ya cargados, y un límite
 total de 2 GB con limpieza automática de cuerpos de caché. Incluye aplicación,
@@ -66,13 +68,11 @@ configuración correspondiente del proveedor.
 
 Incluye acceso y cierre de sesión, restauración de sesión disponible, bandeja con
 caché y paginación, lectura en texto o HTML seguro, y envío de mensajes nuevos en
-texto plano. Conservar correos enviados localmente no implica incluir una pantalla
-de enviados.
+texto plano. Enviados y Borradores consultan sus respectivas carpetas del proveedor.
 
 Quedan fuera: responder, reenviar, archivar, eliminar correo remoto, gestionar
 etiquetas, buscar, notas, calendario, gestión de varias cuentas simultáneas,
-borradores persistentes, pantalla de enviados, navegación anterior/siguiente del
-lector y envío o descarga de adjuntos. La existencia de clases o controles visuales
+edición de borradores remotos y envío o descarga de adjuntos. La existencia de clases o controles visuales
 relacionados no amplía el alcance. Las imágenes incrustadas admitidas por el lector
 no equivalen a una función de gestión de adjuntos.
 
@@ -203,7 +203,7 @@ reenvíos automáticos de mensajes inciertos.
 | ID | Requisito | Criterio de aceptación |
 | --- | --- | --- |
 | RNF-01 | Protección de credenciales y cuerpos | No guardar contraseñas de correo; usar OAuth2 con PKCE y cifrado AES-256-GCM para tokens y cuerpos persistidos, con claves por cuenta en el almacén del sistema. Verificar persistencia y manejo de fallos. |
-| RNF-02 | Límites claros de privacidad | Documentar que SQLite no está cifrada íntegramente: asuntos, direcciones y otros metadatos pueden estar legibles. No afirmar protección de toda la base. |
+| RNF-02 | Límites claros de privacidad | Documentar que SQLite no está cifrada íntegramente: la identidad de cuenta y los metadatos operativos siguen visibles. No afirmar protección de toda la base. |
 | RNF-03 | Interfaz receptiva | Ejecutar red, acceso a datos y preparación costosa fuera del hilo visual. Durante una demora la ventana sigue procesando interacción y muestra su estado. Validar con la interfaz integrada. |
 | RNF-04 | Consistencia local | Una operación fallida no deja registros parciales que se presenten como completos; las migraciones conservan los datos compatibles. Comprobar rollback, migraciones y reapertura. |
 | RNF-05 | Aislamiento de sesión | Cancelar o invalidar resultados pendientes al cambiar la sesión; comprobar que respuestas tardías no exponen contenido previo. |

@@ -1,6 +1,6 @@
 # DAO y filas de persistencia
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -13,13 +13,14 @@ classDiagram
     }
     class MailDAO {
         +find(Connection c, UUID accountId, UUID id) Row
+        +findHeader(Connection c, UUID accountId, UUID id) MailHeader
         +findRemote(Connection c, UUID accountId, RemoteMailId remote) Row
-        +page(c, accountId, validity, before, lower, size) List
+        +page(c, accountId, folder, mailboxName, validity, before, lower, size) List
         +insert(Connection c, Row row) void
     }
     class InboxStateDAO {
-        +find(Connection c, UUID id) Row
-        +save(Connection c, UUID id, Row row) void
+        +find(c, accountId, folder) Row
+        +save(c, accountId, folder, row) void
     }
     class OutboxDAO {
         +find(Connection c, UUID accountId, UUID id) Row
@@ -41,6 +42,10 @@ classDiagram
     InboxStateDAO ..> Sql
     OutboxDAO ..> Sql
     RecipientDAO ..> Sql
+    MailDAO --> MetadataCipher
+    OutboxDAO --> MetadataCipher
+    RecipientDAO --> MetadataCipher
+    MetadataCipher --> KeyStoreService
     Sql ..> Connection
     AccountDAO ..> AccountRow
     MailDAO ..> MailRow
@@ -54,7 +59,7 @@ classDiagram
 
 Los DAO reciben una `Connection` ya coordinada: no deciden cuándo confirmar, revertir ni cerrar. Esto permite guardar una página, sus destinatarios y su cobertura dentro de la misma transacción. `RecipientDAO` atiende ambas tablas de destinatarios mediante el parámetro `outbox`; no hay dos DAO separados.
 
-`MailDAO.Row` combina encabezado, cuerpo cifrado y formato de cuerpo. Los repositorios realizan parte de las actualizaciones directamente con `Sql`; el DAO no concentra todo el SQL del proyecto. `Sql` parametriza valores; la elección de tablas en `RecipientDAO` procede del booleano, no de texto introducido por el usuario.
+`MailDAO.Row` combina encabezado, cuerpo cifrado y formato de cuerpo. `findHeader`, `findRemote` y `page` proyectan la presencia del cuerpo con SQL. Solo la lectura de contenido materializa `body_cipher`. `MetadataCipher` abre un contexto de clave por cuenta para leer o escribir campos y calcular índices HMAC de destinatarios. Los repositorios realizan parte de las actualizaciones directamente con `Sql`; el DAO no concentra todo el SQL del proyecto. `Sql` parametriza valores; la elección de tablas en `RecipientDAO` procede del booleano, no de texto introducido por el usuario.
 
 La infraestructura de conexión y transacciones se muestra en [repositorios](uml-repositories.md). El [ER](../../datos/diagramas/er-diagram.md) describe tablas, no objetos Java.
 

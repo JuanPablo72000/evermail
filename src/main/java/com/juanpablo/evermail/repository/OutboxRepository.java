@@ -8,6 +8,7 @@ import com.juanpablo.evermail.util.*;
 import java.time.Instant;
 import java.util.*;
 
+/** Persists submission identity and delivery evidence across SMTP calls and restarts. */
 public class OutboxRepository {
     private final TransactionManager transactions;
     private final AccountRepository accounts;
@@ -28,6 +29,7 @@ public class OutboxRepository {
         mails = new MailDAO(metadata);
     }
 
+    /** Reserves the submission ID before SMTP. Reusing the ID requires the same account, body, subject and normalized recipients. */
     public OutboxMessage prepare(ComposeRequest request) throws EvermailException {
         new com.juanpablo.evermail.service.ComposeService().validate(request);
         List<Recipient> normalized = EmailValidator.validateRecipients(request.getRecipients());
@@ -94,6 +96,7 @@ public class OutboxRepository {
         });
     }
 
+    /** Records a confirmed SMTP submission and its local sent copy atomically. Calling again after RECORDED returns the same local mail ID. */
     public SendResult commitSent(UUID accountId, UUID id) throws EvermailException {
         OutboxMessage message = find(accountId, id);
         if (message == null || (message.getState() != DeliveryState.ACCEPTED && message.getState() != DeliveryState.RECORDED)) {

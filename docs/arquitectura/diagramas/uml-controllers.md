@@ -1,6 +1,6 @@
 # Arranque de la interfaz y lector independiente
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -22,6 +22,7 @@ classDiagram
     }
     Application <|-- App
     Launcher ..> App
+    App ..> ImageSettings : abre preferencia local
     App --> MailWindow
     App ..> ApplicationCoordinator : crea
     App ..> CoordinatedPresentationBackend : crea

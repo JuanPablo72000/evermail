@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 
+/** Upgrades SQLite structure before account recovery and per-record metadata migration. */
 public class DatabaseMigrator {
     private final TransactionManager transactions;
     private static final int VERSION = 5;
@@ -15,6 +16,7 @@ public class DatabaseMigrator {
         this.transactions = transactions;
     }
 
+    /** Upgrades the structural schema and user_version in one transaction. The subsequent metadata pass runs separately against account keys. */
     public void migrate() throws EvermailException {
         try {
             transactions.write(connection -> {

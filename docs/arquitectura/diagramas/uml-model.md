@@ -1,6 +1,6 @@
 # Modelos de dominio y transporte
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -57,6 +57,11 @@ classDiagram
         RECOVERY_REQUIRED
     }
     Account --> OAuthProvider
+    class AvatarPhoto {
+        +byte[] png
+        +Status status
+    }
+    MailViewState ..> AvatarPhoto : fotos de remitentes
     Account --> AccountStatus
     Identity --> OAuthProvider
     AuthorizationResult --> Identity
@@ -93,8 +98,17 @@ classDiagram
         <<enumeration>>
         INBOX
         SENT
+        DRAFTS
+    }
+    class MailFolder {
+        <<enumeration>>
+        INBOX
+        SENT
+        DRAFTS
     }
     class RemoteMailId {
+        -MailFolder folder
+        -String mailboxName
         -long uidValidity
         -long uid
     }
@@ -121,6 +135,8 @@ classDiagram
     }
     class InboxCursor {
         -UUID accountId
+        -MailFolder folder
+        -String mailboxName
         -long uidValidity
         -long beforeUid
     }
@@ -144,6 +160,8 @@ classDiagram
         -List recipients
     }
     class RemoteInboxPage {
+        -MailFolder folder
+        -String mailboxName
         -long uidValidity
         -long lowerUid
         -long upperUid
@@ -161,6 +179,10 @@ classDiagram
         -String document
         -DisplayNode body
     }
+    RemoteMailId --> MailFolder
+    InboxCursor --> MailFolder
+    RemoteInboxPage --> MailFolder
+    MailFolder ..> MailDirection
     MailHeader --> MailDirection
     MailHeader --> RemoteMailId
     MailContent --> Recipient
@@ -185,7 +207,7 @@ classDiagram
 
 `List` y `Map` abrevian colecciones genéricas; las flechas indican el tipo de elemento relevante. `DisplayNode` es el record anidado `MailPresentation.DisplayNode`: captura el DOM saneado para actualizar imágenes en JavaFX sin preparar HTML en el hilo visual.
 
-Los tipos `Remote*` proceden de IMAP y no tienen el UUID de un correo local. El repositorio vincula `RemoteMailId` —UIDVALIDITY y UID— con la cuenta y el UUID local. `InboxCursor` incluye cuenta, generación y límite de UID: no es un número de página intercambiable entre buzones.
+Los tipos `Remote*` proceden de IMAP y no tienen el UUID de un correo local. El repositorio vincula `RemoteMailId` (carpeta lógica, nombre remoto, UIDVALIDITY y UID) con la cuenta y el UUID local. `InboxCursor` incluye cuenta, carpeta lógica, nombre remoto, generación y límite exclusivo de UID: no es un número de página intercambiable entre buzones.
 
 `bodyCached` indica disponibilidad del cuerpo; no garantiza imágenes externas descargadas. `legacyTextOnly` permite identificar cuerpos antiguos en texto, y `legacyImageReferences` señala HTML cuyo sobre tiene referencias anteriores a la versión 2. `MailPresentation` es un resultado para mostrar, no una tabla persistente.
 

@@ -1,6 +1,6 @@
 # Excepciones y errores visibles
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -32,6 +32,8 @@ classDiagram
     EvermailException <|-- SessionException
     EvermailException <|-- ValidationException
     EvermailException --> ErrorCode
+    DatabaseException ..> ErrorCode : STORAGE_LIMIT_REACHED
+    MailFetchException ..> ErrorCode : IMAP_FOLDER_NOT_FOUND
     OperationError --> ErrorCode
     OperationError ..> EvermailException : traduce
     SendResult --> ErrorCode

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.List;
 
+/** An inspected inclusive UID range. Missing UIDs inside that range allow the repository to reconcile deletions. */
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class RemoteInboxPage {

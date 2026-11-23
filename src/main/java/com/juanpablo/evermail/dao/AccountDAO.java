@@ -7,6 +7,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
+/** Maps local identities, lifecycle states and encrypted token columns on the caller's connection. */
 public class AccountDAO {
     @Value
     @ToString(onlyExplicitlyIncluded = true)

@@ -5,6 +5,7 @@ import java.sql.*;
 import java.util.UUID;
 import com.juanpablo.evermail.model.MailFolder;
 
+/** Stores the inspected UID range and mailbox generation for each account and logical folder. */
 public class InboxStateDAO {
     @Value
     public static class Row {

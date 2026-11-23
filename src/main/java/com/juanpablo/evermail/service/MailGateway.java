@@ -4,6 +4,7 @@ import com.juanpablo.evermail.config.Deadline;
 import com.juanpablo.evermail.exception.EvermailException;
 import java.util.UUID;
 
+/** Opens authenticated transports under the caller's deadline for a specific account. */
 public interface MailGateway {
     InboxSession openInbox(UUID accountId, Deadline deadline) throws EvermailException;
     default InboxSession openMailbox(UUID accountId, com.juanpablo.evermail.model.MailFolder folder, Deadline deadline) throws EvermailException {

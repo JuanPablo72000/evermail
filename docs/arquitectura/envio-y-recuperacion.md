@@ -28,7 +28,7 @@ sequenceDiagram
     T-->>S: ACCEPTED
     S->>R: persistir ACCEPTED
     S->>R: commitSent
-    R-->>S: RECORDED con sentMailId
+    R-->>S: RECORDED con UUID de la copia local
     S-->>P: SendResult mediante resultado asincrono
 ```
 
@@ -59,6 +59,8 @@ El [diagrama de estados](diagramas/uml-service.md#estados-duraderos-del-envío) 
 Durante SENDING el formulario se bloquea. UNKNOWN o ACCEPTED con guardado pendiente conservan el texto y evitan un reenvío automático. Una operación asíncrona puede terminar sin excepción y aun así devolver UNKNOWN: la interfaz debe interpretar `SendResult`, no únicamente la finalización del futuro.
 
 Cancelar o cerrar una ventana no puede deshacer un correo que ya llegó al servidor. Por eso el cierre espera a que el trabajador deje de usar recursos y el intento conserva un estado recuperable.
+
+La vista Enviados consulta por IMAP la carpeta del proveedor. El registro local de `commitSent` pertenece al historial de intentos y se conserva aunque el proveedor no archive una copia. [Consulta de Enviados](../desarrollo/enviados-y-borradores.md)
 
 El mensaje saliente es texto plano UTF-8. CCO se incorpora al sobre de destinatarios, pero no a las cabeceras transmitidas. El presupuesto configurado actual es 60 s; es un límite de operación, no una promesa de entrega en ese tiempo.
 

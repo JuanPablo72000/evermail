@@ -5,7 +5,7 @@ import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.service.*;
 import java.util.UUID;
 
-/** Owned backend boundary; all calls, including creation and close, run on the worker. */
+/** Owns backend resources. Account operations use the account worker and sender photo lookups use the avatar worker. */
 public interface BackendAccess extends AutoCloseable {
     StartupResult start(Deadline deadline) throws Exception;
     Account login(OAuthProvider provider, CancellationToken cancellation) throws Exception;

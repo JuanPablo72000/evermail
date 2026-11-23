@@ -8,6 +8,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
+/** Persists submission attempts and conditionally advances their delivery state. */
 public class OutboxDAO {
     private final MetadataCipher metadata;
     public OutboxDAO() { this(null); }

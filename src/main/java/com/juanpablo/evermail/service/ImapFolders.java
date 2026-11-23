@@ -10,6 +10,7 @@ import java.util.*;
 final class ImapFolders {
     private ImapFolders() { }
 
+    /** Resolves a logical role from IMAP special-use attributes or a known full name. Ambiguous special-use matches fail before the name fallback. */
     static Folder resolve(Store store, MailFolder role, OAuthProvider provider, Deadline deadline) throws Exception {
         if (role == MailFolder.INBOX) return store.getFolder("INBOX");
         Folder[] folders = store.getDefaultFolder().list("*");

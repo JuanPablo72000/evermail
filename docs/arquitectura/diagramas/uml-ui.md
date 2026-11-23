@@ -1,6 +1,6 @@
 # Componentes de interfaz JavaFX
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -27,6 +27,9 @@ classDiagram
     GridPane <|-- ReaderDetails
     GridPane <|-- ResponsiveGrid
     MailWindow --> MailPresenter
+    MailWindow --> ImageSettings
+    MailWindow ..> AvatarImage
+    MailCell ..> AvatarImage
     MailWindow --> SafeMailBody
     MailWindow ..> MailCell
     MailWindow ..> ComposeController
@@ -46,7 +49,7 @@ classDiagram
 | SafeMailBody                                  | Alterna HTML/texto y aplica actualizaciones al DOM saneado sin recargar todo el documento por cada imagen.          |
 | ComposeController                             | Revela y restablece CC/CCO; no autentica ni envía correo.                                                           |
 | ViewController, ResponsiveGrid, ReaderDetails | Ajustan tipografía y distribución al espacio disponible.                                                            |
-| MailCell                                      | Representa una fila de correo y su selección.                                                                       |
+| MailCell                                      | Representa una fila de la carpeta activa y pide la foto de su remitente cuando corresponde.                                                                       |
 | AnimatedButton                                | Anima interacción; admite reducir movimiento.                                                                       |
 | FigmaImage, MailIcon, LoginCard, DesignFonts  | Conservan recursos, proporciones, estilo de acceso y fuentes del diseño.                                            |
 | WindowAppearance                              | Integra apariencia de la ventana con Windows.                                                                       |

@@ -8,6 +8,7 @@ import com.juanpablo.evermail.util.SecurityUtil;
 import java.time.Instant;
 import java.util.*;
 
+/** Reconciles provider pages with local headers and stores encrypted bodies independently of page coverage. */
 public class MailRepository {
     // MIME limits bound the plaintext/inline images; allow JSON escaping and encrypted Base64 expansion.
     private static final long DOWNLOAD_RESERVATION = 24L * 1024 * 1024;
@@ -34,6 +35,15 @@ public class MailRepository {
         return readMailbox(accountId, MailFolder.INBOX, cursor, size);
     }
 
+    /**
+     * Reads a page of headers within the locally inspected UID range.
+     * @param accountId owning account
+     * @param folder logical mailbox selected by the reader
+     * @param cursor null for the newest page, otherwise the continuation issued for this mailbox generation
+     * @param size requested header count, from 1 to 50
+     * @return local headers and an indication of whether more provider data is needed
+     * @throws EvermailException if the cursor is invalid or the local data cannot be read
+     */
     public InboxPage readMailbox(UUID accountId, MailFolder folder, InboxCursor cursor, int size) throws EvermailException {
         accounts.require(accountId);
         if (size < 1 || size > 50 || (cursor != null && (!cursor.getAccountId().equals(accountId) || cursor.getFolder() != folder))) {
@@ -67,6 +77,13 @@ public class MailRepository {
         saveMailboxPage(accountId, page, false);
     }
 
+    /**
+     * Commits headers, recipients and inspected UID coverage together. Reinspection invalidates cached draft bodies.
+     * @param accountId account that owns the IMAP session
+     * @param page provider mailbox name, generation, inclusive UID bounds and messages found within them
+     * @param refresh true for a latest-page fetch, whose upper bound also invalidates higher cached UIDs
+     * @throws EvermailException if the page is inconsistent or persistence fails
+     */
     public void saveMailboxPage(UUID accountId, RemoteInboxPage page, boolean refresh) throws EvermailException {
         MailFolder folder = page.getFolder();
         accounts.require(accountId);
@@ -157,6 +174,11 @@ public class MailRepository {
         return bytes;
     }
 
+    /**
+     * Decrypts the selected body using the owning account's key.
+     * @return the decoded content, or null when the header exists and the body is absent
+     * @throws EvermailException if the message is missing or the content cannot be read
+     */
     public MailContent readContent(UUID accountId, UUID mailId) throws EvermailException {
         Account account = accounts.require(accountId);
         MailDAO.Row row = transactions.read(c -> mails.find(c, accountId, mailId));

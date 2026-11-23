@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
+/** Carries the remaining time through one operation so its I/O steps share the caller's budget. */
 public final class Deadline {
     private final long endNanos;
     private final LongSupplier nanoTime;

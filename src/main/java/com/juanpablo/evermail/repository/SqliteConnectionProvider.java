@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 
+/** Holds the database file lock and configures the application's budgeted SQLite connection. */
 public class SqliteConnectionProvider implements AutoCloseable {
     private final Connection connection;
     private final SqliteStorage storage;

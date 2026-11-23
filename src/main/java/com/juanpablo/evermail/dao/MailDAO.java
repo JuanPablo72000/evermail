@@ -6,6 +6,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
+/** Maps mail rows and provides body-free projections for listing and reconciling remote headers. */
 public class MailDAO {
     private final MetadataCipher metadata;
     public MailDAO() { this(null); }
@@ -36,6 +37,7 @@ public class MailDAO {
         return Sql.one(c, "SELECT * FROM mail WHERE id_account=? AND id_mail=?", r -> map(r, scope), accountId, id);
     }
 
+    /** Projects body availability as a flag so opening a header does not copy the encrypted body into memory. */
     public MailHeader findHeader(Connection c, UUID accountId, UUID id) throws SQLException {
         var scope = scope(c, accountId);
         Row row = Sql.one(c, "SELECT id_mail,id_account,direction,remote_uid,uid_validity,message_id,outbound_id,sender_email,sender_name,subject,occurred_at,is_read,body_format,metadata_version,mailbox_name,CASE WHEN body_cipher IS NULL THEN NULL ELSE '' END AS body_cipher FROM mail WHERE id_account=? AND id_mail=?",

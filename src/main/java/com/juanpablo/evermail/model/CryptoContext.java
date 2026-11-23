@@ -6,6 +6,7 @@ import lombok.ToString;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Account, record and field identity authenticated with a local encrypted value. */
 @Value
 @With
 @ToString(onlyExplicitlyIncluded = true)

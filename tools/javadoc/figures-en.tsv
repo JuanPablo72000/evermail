@@ -1,0 +1,37 @@
+# Visible Mermaid labels. Keep identifiers as written in the Java and SQL sources.
+conserva	retains
+origina	starts
+posee	owns
+produce	creates
+sincroniza	syncs
+tiene	has
+fotos de remitentes	sender photos
+hijos	child
+claim PENDING a SENDING	claim PENDING as SENDING
+ComposeRequest mediante adaptador y coordinador	ComposeRequest via adapter and coordinator
+openSmtp y autenticar	openSmtp and authenticate
+persistir ACCEPTED	record ACCEPTED
+RECORDED con UUID de la copia local	RECORDED with local copy UUID
+SendResult mediante resultado asincrono	SendResult via async result
+sesion	session
+validar y obtener bloqueo de cuenta	validate and lock account
+[cuerpo no disponible]	[body unavailable]
+[cuerpo reutilizable]	[cached body]
+[HTML con carga automática o autorización manual]	[HTML with automatic or manual image loading]
+actualizar DOM si sigue vigente	update DOM if still current
+encabezado mediante resultado asincrono	header via async result
+estado aplicado por MailWindow	MailWindow applies state
+header del correo seleccionado	header for selected message
+images y callback de progreso	images and progress callback
+MailContent descifrado	decrypted MailContent
+MailGateway e IMAP	MailGateway and IMAP
+MailPresentation inicial	initial MailPresentation
+markRead local	local markRead
+openMailbox y fetchContent por nombre, UIDVALIDITY y UID	openMailbox and fetchContent by name, UIDVALIDITY and UID
+operacion de contenido	content operation
+prepare con avances	prepare with updates
+present en trabajador separado	present on a separate worker
+presentaciones progresivas mediante callback	progressive presentations via callback
+prioridad y operacion de encabezado	prioritize header operation
+RemoteMailContent saneado	sanitized RemoteMailContent
+saveContent cifrado	encrypted saveContent

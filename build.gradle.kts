@@ -15,6 +15,8 @@ repositories {
 }
 
 val junitVersion = "5.12.1"
+val jsoupCoordinates = "org.jsoup:jsoup:1.22.2"
+val javadocTools by configurations.creating { isCanBeConsumed = false }
 
 java {
     toolchain {
@@ -40,7 +42,8 @@ javafx {
 dependencies {
     implementation("net.java.dev.jna:jna:5.13.0")
     implementation("net.java.dev.jna:jna-platform:5.13.0")
-    implementation("org.jsoup:jsoup:1.22.2")
+    implementation(jsoupCoordinates)
+    javadocTools(jsoupCoordinates)
     implementation("com.helger:ph-css:7.0.4")
     implementation("org.slf4j:slf4j-api:2.0.9")
     // Explicitly preserve the current no-logging behavior for third-party libraries.
@@ -62,6 +65,48 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-api:${junitVersion}")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${junitVersion}")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.1")
+}
+
+// Expand annotations on the classpath. Javadoc receives the original JPMS descriptor below.
+val javadocSources by tasks.registering(Sync::class) {
+    from(sourceSets.main.get().java)
+    exclude("module-info.java")
+    into(layout.buildDirectory.dir("tmp/javadocSources"))
+}
+
+afterEvaluate {
+    // FreeFair sets Delombok's source directories after evaluating the project.
+    tasks.named<io.freefair.gradle.plugins.lombok.tasks.Delombok>("delombok") {
+        dependsOn(javadocSources)
+        input.setFrom(layout.buildDirectory.dir("tmp/javadocSources"))
+    }
+}
+
+tasks.javadoc {
+    source("src/main/java/module-info.java")
+    title = "Evermail ${project.version} — Java API"
+    val toolsDir = layout.projectDirectory.dir("tools/javadoc")
+    val figures = layout.projectDirectory.dir("docs/javadoc/figures")
+    val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+    inputs.dir(toolsDir)
+    inputs.dir(figures)
+    inputs.files(javadocTools).withPropertyName("javadocTools").withNormalizer(ClasspathNormalizer::class)
+    (options as StandardJavadocDocletOptions).apply {
+        locale = "en"
+        encoding = "UTF-8"
+        charSet = "UTF-8"
+        memberLevel = JavadocMemberLevel.PACKAGE
+        addBooleanOption("Xdoclint:all,-missing", true)
+    }
+    // Build both offline editions from a single doclet run and the same search index.
+    doLast {
+        providers.javaexec {
+            executable = launcher.get().executablePath.asFile.absolutePath
+            classpath = javadocTools
+            mainClass.set(toolsDir.file("ReferenceSite.java").asFile.absolutePath)
+            args(destinationDir!!.absolutePath, toolsDir.asFile, figures.asFile)
+        }.result.get().assertNormalExitValue()
+    }
 }
 
 tasks.withType<Test> {

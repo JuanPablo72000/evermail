@@ -54,6 +54,7 @@ public final class GooglePeopleClient {
         return AvatarPhoto.Status.ABSENT;
     }
 
+    /** Looks up the normalized address in contacts and other contacts. The bearer token authenticates directory calls only. */
     public AvatarPhoto lookup(String bearer, String email, Deadline deadline) throws Exception {
         String address = AvatarPhoto.address(email);
         boolean permission = false, unavailable = false;

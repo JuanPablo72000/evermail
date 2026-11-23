@@ -1,6 +1,6 @@
 # Utilidades de MIME, HTML, CSS y cifrado
 
-Referencia de la implementación revisada el 17 de octubre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
+Referencia de la implementación revisada el 22 de noviembre de 2026. Se muestran responsabilidades y contratos seleccionados; no todos los miembros privados ni las sobrecargas. Las clases externas al paquete se incluyen solo para explicar dependencias.
 
 ```mermaid
 classDiagram
@@ -45,6 +45,8 @@ classDiagram
     HtmlMail ..> MailCss
     HtmlMail ..> InlineImages
     MimeUtil ..> EmailValidator
+    OAuthClient ..> LimitedHttpBody
+    ImageProxyClient ..> InlineImages
     SecurityUtil ..> CryptoContext
 ```
 
@@ -52,7 +54,7 @@ classDiagram
 
 `HtmlMail` reconstruye HTML permitido con jsoup. `MailCss`, de visibilidad de paquete, analiza CSS con ph-css y filtra propiedades, selectores y media queries. Así conserva parte del diseño de los correos sin permitir código activo ni hojas externas. `SafeBody` e `ImageResolver` son tipos anidados en `HtmlMail`; hay una sobrecarga de `sanitize` para resolver recursos remotos.
 
-Las imágenes y fondos externos quedan como referencias inertes hasta que `ImageProxyClient` devuelve datos raster validados. `InlineImages` verifica formatos y dimensiones. El visor no recibe una URL de origen que pueda descargar por su cuenta. Véase [lectura y caché](../lectura-y-cache.md).
+Las imágenes y fondos externos quedan como referencias inertes hasta que `ImageProxyClient` devuelve datos raster validados. `InlineImages` verifica formatos y dimensiones en memoria. El saneamiento aplica también un presupuesto acumulado de píxeles. El visor no recibe una URL de origen que pueda descargar por su cuenta. Véase [lectura y caché](../lectura-y-cache.md).
 
 `EmailValidator` normaliza dominio y espacios, conserva el local-part y valida duplicados por rol. No aplica reglas privadas de Gmail a todas las direcciones. `DateUtil` adapta instantes a la zona de presentación.
 

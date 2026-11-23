@@ -9,6 +9,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Base64;
 
+/** Accesses account encryption keys through the operating system's credential store. */
 public class OsKeyStoreService implements KeyStoreService, AutoCloseable {
     interface PasswordStore extends AutoCloseable {
         String get(String service, String user) throws PasswordAccessException;

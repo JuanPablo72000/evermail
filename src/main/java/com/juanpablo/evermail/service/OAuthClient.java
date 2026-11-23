@@ -16,6 +16,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
+/** Runs desktop OAuth authorization with PKCE and a loopback callback, and exchanges or renews provider tokens. */
 public class OAuthClient implements OAuthGateway {
     @FunctionalInterface
     public interface Browser {

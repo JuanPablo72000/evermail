@@ -14,7 +14,7 @@ El código también usa `Sql` directamente desde repositorios. La separación no
 
 ## Qué se cifra y por qué importa el contexto
 
-SQLite guarda tokens y cuerpos cifrados con AES-256-GCM. Asuntos, direcciones, fechas y otros metadatos no están cifrados. No se trata de una base completamente cifrada.
+Evermail usa AES-256-GCM para tokens, cuerpos, fotos y metadatos privados de mensajes y destinatarios. La identidad de cuenta, las fechas, carpetas, UID, estados y el ID SMTP generado para outbox siguen visibles. Los índices de destinatarios protegidos se calculan con HMAC-SHA-256 por cuenta y registro.
 
 GCM produce datos cifrados y una etiqueta que permite detectar alteraciones. Cada operación utiliza un nonce aleatorio de 12 bytes. `CryptoContext` aporta datos autenticados adicionales: cuenta, registro y campo. Si se copia el cuerpo cifrado de un correo a otro identificador, la verificación no debería aceptarlo como contenido del segundo.
 
@@ -40,9 +40,9 @@ Logout marca DISCONNECTING antes de retirar clave y datos. Esto evita que una cu
 
 ## Migración y limpieza
 
-El esquema activo tiene versión 2. La migración desde versión 1 añade `body_format` sin reescribir el contenido. Cuando detecta el esquema legado, `DatabaseMigrator` conserva tablas renombradas como `legacy_*`; `LegacyImporter` importa cuentas y permite consultar correo archivado. No inventa UID ni incorpora automáticamente esos correos a la nueva bandeja.
+El esquema activo tiene versión 5. La v3 añade fotos de remitentes, la v4 incorpora la migración reanudable de metadatos y la v5 separa identidades y cursores por carpeta. La migración desde versión 1 añade `body_format` sin reescribir el contenido. Cuando detecta el esquema legado, `DatabaseMigrator` conserva tablas renombradas como `legacy_*`; `LegacyImporter` importa cuentas y permite consultar correo archivado. No inventa UID ni incorpora automáticamente esos correos a la nueva bandeja.
 
-Eliminar filas no reduce necesariamente el archivo físico SQLite. `clearInboxCache` ejecuta DELETE dentro de una transacción y después VACUUM fuera de ella. Esto recupera espacio, pero **no es un administrador de presupuesto total**: no reserva bytes para descarga o compactación ni implementa el límite de 2 GB de aplicación y datos.
+`SqliteStorage` usa journal DELETE, temporales SQL en memoria, `auto_vacuum=FULL` y `max_page_count`. La conversión de una base anterior con VACUUM necesita espacio de trabajo. `StorageBudget` mide instalación y datos. `TransactionManager` reserva y, cuando es necesario, retira fotos y cuerpos remotos. El lector activo y las reservas vigentes protegen cuerpos durante la operación. El límite total es de 2.000.000.000 bytes.
 
 La limpieza de ventana conserva cuenta, claves y envíos; logout elimina los datos de la cuenta. Ninguna de estas operaciones borra correos originales de Google o Microsoft. Véase [sesión y cierre](sesion-y-concurrencia.md).
 

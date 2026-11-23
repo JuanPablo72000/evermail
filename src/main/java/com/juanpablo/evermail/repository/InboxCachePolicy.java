@@ -18,6 +18,7 @@ final class InboxCachePolicy {
     void reserve(UUID id) { downloads.merge(id, 1, Integer::sum); }
     void releaseReservation(UUID id) { downloads.computeIfPresent(id, (key, count) -> count == 1 ? null : count - 1); }
 
+    /** Selects an unprotected remote body. Recent UIDs are ranked per account and folder before considering use history. */
     UUID victim(Connection connection, UUID downloading) throws SQLException {
         if (Sql.one(connection, "SELECT name FROM sqlite_master WHERE type='table' AND name='mail'",
                 row -> row.getString(1)) == null) return null;

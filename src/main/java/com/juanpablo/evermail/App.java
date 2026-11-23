@@ -13,6 +13,7 @@ import com.juanpablo.evermail.application.ApplicationCoordinator;
 import com.juanpablo.evermail.presentation.CoordinatedPresentationBackend;
 import javafx.application.Platform;
 
+/** Starts the JavaFX mail window or opens an isolated preview selected by the preview argument. */
 public class App extends Application {
     private MailWindow window;
     @Override

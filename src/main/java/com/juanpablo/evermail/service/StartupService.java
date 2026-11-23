@@ -5,6 +5,7 @@ import com.juanpablo.evermail.exception.EvermailException;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.repository.*;
 
+/** Restores a usable session after bringing storage, accounts and interrupted deliveries up to date. */
 public class StartupService {
     private final DatabaseMigrator migrator;
     private final LegacyImporter legacy;
@@ -24,6 +25,7 @@ public class StartupService {
         this.sender = sender;
     }
 
+    /** Migrates local data, recovers interrupted account and send operations, then restores local identity under the caller's deadline. */
     public StartupResult start(Deadline deadline) throws EvermailException {
         deadline.check();
         migrator.migrate();

@@ -6,6 +6,7 @@ import lombok.ToString;
 import java.time.Instant;
 import java.util.UUID;
 
+/** IMAP identity within an account. A UID is meaningful only in the named mailbox and UIDVALIDITY generation. */
 @Value
 @With
 @ToString(onlyExplicitlyIncluded = true)

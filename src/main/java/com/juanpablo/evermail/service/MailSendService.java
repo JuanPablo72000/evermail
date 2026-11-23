@@ -6,6 +6,7 @@ import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.repository.OutboxRepository;
 import java.util.UUID;
 
+/** Coordinates the durable outbox and SMTP transport across the point where delivery becomes uncertain. */
 public class MailSendService {
     private final MailGateway gateway;
     private final OutboxRepository outbox;
@@ -19,6 +20,12 @@ public class MailSendService {
         this.coordinator = coordinator;
     }
 
+    /**
+     * Sends a validated submission under its account lock. Inspect the returned delivery state before offering another attempt.
+     * @param request message and stable ID for this submission
+     * @param deadline shared time budget for preparation, SMTP and local recording
+     * @return the delivery state known after this attempt, including uncertain outcomes
+     */
     public SendResult send(ComposeRequest request, Deadline deadline) throws EvermailException {
         deadline.check();
         ComposeRequest valid = compose.validate(request);
@@ -78,6 +85,7 @@ public class MailSendService {
         recover(accountId, Deadline.after(AppConstants.STARTUP_BUDGET));
     }
 
+    /** Completes local recording of accepted submissions and marks interrupted transmissions unknown. Recovery never submits mail to SMTP. */
     public void recover(UUID accountId, Deadline deadline) throws EvermailException {
         coordinator.exclusive(accountId, deadline, () -> {
             for (var row : outbox.recoverable(accountId)) {

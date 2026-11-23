@@ -6,6 +6,7 @@ import lombok.ToString;
 import java.time.Instant;
 import java.util.UUID;
 
+/** Delivery evidence for one submission. A result can report uncertain delivery or pending local recording. */
 @Value
 @With
 @ToString(onlyExplicitlyIncluded = true)

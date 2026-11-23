@@ -7,6 +7,7 @@ import com.juanpablo.evermail.service.KeyStoreService;
 import com.juanpablo.evermail.util.SecurityUtil;
 import java.util.*;
 
+/** Links provider identity and recoverable account state to encrypted credentials and an operating-system key reference. */
 public class AccountRepository {
     private final TransactionManager transactions;
     private final AccountDAO dao = new AccountDAO();

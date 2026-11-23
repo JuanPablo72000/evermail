@@ -16,10 +16,11 @@ sequenceDiagram
     P->>C: start mediante adaptador
     C->>B: crear backend y start
     B->>S: start con Deadline
-    S->>S: migrar y recuperar cuentas y envios
+    S->>S: migrar esquema, recuperar cuentas e importar legado
+    S->>S: proteger metadatos y recuperar envios
     S->>S: restaurar sesion local
     S-->>B: StartupResult
-    B->>R: clearInboxCache
+    B->>R: limpiar Entrada, Borradores, sus cursores y fotos
     B-->>C: StartupResult
     C-->>P: OperationResult con version
     P-->>UI: MailViewState en JavaFX
@@ -27,7 +28,7 @@ sequenceDiagram
 
 La restauración de una cuenta ACTIVE comprueba credenciales y clave locales. En el código revisado, no renueva el token por red durante `restoreSession`; esa renovación se hace cuando un transporte necesita credenciales. Por eso READY no demuestra conectividad ni permisos IMAP/SMTP válidos en ese instante.
 
-El arranque limpia INBOX aunque hubiera restos de una ejecución anterior. Una cuenta que necesita reautorización puede conservar sus credenciales y claves, pero no debe esperarse que su antigua bandeja sobreviva a este arranque. Durante una misma ejecución sí puede quedar contenido legible tras perder conectividad.
+El arranque limpia INBOX, DRAFTS y las fotos de sesión aunque hubiera restos de una ejecución anterior. Una cuenta que necesita reautorización puede conservar sus credenciales y claves, pero no debe esperarse que su antigua bandeja sobreviva a este arranque. Durante una misma ejecución sí puede quedar contenido legible tras perder conectividad.
 
 ## Quién ejecuta qué
 
@@ -37,6 +38,7 @@ El arranque limpia INBOX aunque hubiera restos de una ejecución anterior. Una c
 | Trabajador de cuenta del coordinador   | Arranque, autenticación, bandeja, cuerpos, envío y precarga secuencial.    |
 | Trabajador de presentación             | Orquesta la fase posterior de imágenes sin ocupar al trabajador de cuenta. |
 | Grupo de tres trabajadores de imágenes | Descargas por proxy con cola acotada.                                      |
+| Trabajador de fotos | Busca remitentes visibles en caché y Google People. Las transiciones esperan a que termine antes de modificar las claves. |
 | AccountCoordinator                     | Bloqueo por cuenta dentro de los servicios; no es otro trabajador.         |
 | TransactionManager                     | Acceso serializado a la conexión SQLite; no es un pool de conexiones.      |
 
@@ -56,8 +58,8 @@ Los plazos de operaciones ordinarias nacen al entrar al trabajador. No incluyen 
 
 | Acción                                | Datos que se retiran                                                       | Datos que permanecen                                |
 | ------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------- |
-| Retirar un cuerpo por límite de caché | Cuerpo de ese INBOX                                                        | Encabezado y visto local                            |
-| Cerrar ventana                        | INBOX, destinatarios asociados, vistos e `inbox_state`; se compacta SQLite | Cuenta, credenciales, claves, SENT y outbox         |
+| Retirar un cuerpo por límite de caché | Cuerpo remoto regenerable de Entrada, Enviados o Borradores                                                        | Encabezado y visto local                            |
+| Cerrar ventana                        | Entrada y Borradores con sus destinatarios, vistos y cursores, además de las fotos de sesión | Cuenta, credenciales, claves, SENT y outbox         |
 | Cerrar sesión de una cuenta           | Datos locales de esa cuenta y sus claves                                   | Los correos originales del proveedor no se eliminan |
 
 `closeAsync` invalida la sesión, solicita cancelación y espera que los trabajadores dejen de usar recursos. Después `BackendAccess.close` limpia la bandeja y cierra el contexto. La ventana espera asíncronamente y comunica fallos: CLOSED es una fase del estado, no una confirmación de limpieza completada.

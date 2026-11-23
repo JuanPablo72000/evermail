@@ -1,0 +1,227 @@
+Module	Módulo
+Module:	Módulo:
+Modules	Módulos
+Package	Paquete
+Packages	Paquetes
+Package:	Paquete:
+Class	Clase
+Classes	Clases
+Interfaces	Interfaces
+Member	Miembro
+Members	Miembros
+Field	Campo
+Fields	Campos
+Name	Nombre
+Location	Ubicación
+Constructor	Constructor
+Constr	Constr.
+Method	Método
+Methods	Métodos
+Property	Propiedad
+Nested	Anidados
+Enum	Enum.
+Tree	Jerarquía
+Index	Índice
+Help	Ayuda
+SEARCH	Búsqueda
+Search	Buscar
+Summary:	Resumen:
+Detail:	Detalle:
+Description	Descripción
+Modifier and Type	Modificador y tipo
+Interface	Interfaz
+Exception Classes	Clases de excepción
+Enum Class	Enumeración
+Enum Classes	Enumeraciones
+Record Classes	Registros
+Record Class	Registro
+Classes and Interfaces	Clases e interfaces
+All Classes and Interfaces	Todas las clases e interfaces
+Related Packages	Paquetes relacionados
+All Packages	Todos los paquetes
+All Classes	Todas las clases
+Module Graph	Grafo de módulos
+Package Hierarchies:	Jerarquías de paquetes:
+All Methods	Todos los métodos
+Instance Methods	Métodos de instancia
+Concrete Methods	Métodos concretos
+Static Methods	Métodos estáticos
+Abstract Methods	Métodos abstractos
+Default Methods	Métodos predeterminados
+Method Summary	Resumen de métodos
+Method Details	Detalle de métodos
+Constructor Summary	Resumen de constructores
+Constructor Details	Detalle de constructores
+Constructors	Constructores
+Field Summary	Resumen de campos
+Field Details	Detalle de campos
+Enum Constants	Constantes de enumeración
+Enum Constant Summary	Resumen de constantes de enumeración
+Enum Constant Details	Detalle de constantes de enumeración
+Nested Class Summary	Resumen de tipos anidados
+Nested Classes	Clases anidadas
+Record Components:	Componentes del registro:
+Returns:	Devuelve:
+Parameters:	Parámetros:
+Type Parameters:	Parámetros de tipo:
+Throws:	Excepciones:
+Overrides:	Redefine:
+Specified by:	Especificado por:
+See Also:	Véase también:
+Enclosing class:	Clase contenedora:
+Enclosing interface:	Interfaz contenedora:
+All Implemented Interfaces:	Interfaces implementadas:
+All Superinterfaces:	Superinterfaces:
+Direct Known Subclasses:	Subclases directas conocidas:
+All Known Implementing Classes:	Clases que implementan la interfaz:
+All Known Subinterfaces:	Subinterfaces conocidas:
+Functional Interface:	Interfaz funcional:
+Class Hierarchy	Jerarquía de clases
+Interface Hierarchy	Jerarquía de interfaces
+Enum Class Hierarchy	Jerarquía de enumeraciones
+Record Class Hierarchy	Jerarquía de registros
+Annotation Interface Hierarchy	Jerarquía de interfaces de anotación
+Hierarchy For All Packages	Jerarquía de todos los paquetes
+Hierarchy For Package *	Jerarquía del paquete
+Class Hierarchy diagram	Diagrama de jerarquía de clases
+Inheritance Tree	Jerarquía de herencia
+Navigation	Navegación
+Toggle navigation links	Mostrar u ocultar la navegación
+Skip navigation links	Saltar la navegación
+JavaScript is disabled on your browser.	JavaScript está desactivado en el navegador.
+Loading search index...	Cargando el índice de búsqueda…
+No results found	No se encontraron resultados
+Found one result	Se encontró un resultado
+Found {0} results	Se encontraron {0} resultados
+Enter a search term	Introduce un término de búsqueda
+Searching...	Buscando…
+Redirecting to first result...	Abriendo el primer resultado…
+Search Tags	Etiquetas de búsqueda
+Search Tags:	Etiquetas de búsqueda:
+Link icon	Icono de enlace
+Link to this section	Enlace a esta sección
+Additional resources	Recursos adicionales
+Copy URL	Copiar URL
+Copy	Copiar
+Copied!	¡Copiado!
+Redirect to first result	Abrir el primer resultado
+The	La página
+help page	de ayuda
+provides an introduction to the scope and syntax of JavaDoc search.	explica el alcance y la sintaxis de la búsqueda de Javadoc.
+You can use the <ctrl> or <cmd> keys in combination with the left and right arrow keys to switch between result tabs in this page.	Usa Ctrl o Cmd junto con las flechas izquierda y derecha para cambiar de pestaña de resultados.
+The URL template below may be used to configure this page as a search engine in browsers that support this feature. It has been tested to work in Google Chrome and Mozilla Firefox. Note that other browsers may not support this feature or require a different URL format.	La siguiente plantilla de URL permite configurar esta página como buscador en navegadores compatibles, como Chrome y Firefox. Otros navegadores pueden requerir un formato distinto.
+Contents	Contenido
+Value	Valor
+Constant Field	Campo constante
+All Modules	Todos los módulos
+Services	Servicios
+Requires	Dependencias
+Requires Transitive	Dependencias transitivas
+Exported To Modules	Exportado a módulos
+Opened To Modules	Abierto a módulos
+Exported	Exportados
+Exports	Exportados
+Opens	Abiertos
+Opened	Abiertos
+Concealed	Internos
+From	Origen
+Modifier	Modificador
+None	Ninguno
+All Modules Table	Tabla de módulos
+Direct Exports	Exportaciones directas
+Indirect Exports	Exportaciones indirectas
+Indirect Opens	Aperturas indirectas
+Indirect Requires	Dependencias indirectas
+Deprecated	En desuso
+Serialized Fields	Campos serializados
+Serialization Methods	Métodos de serialización
+Class or Interface	Clase o interfaz
+Kinds of Pages	Tipos de páginas
+Overview	Inicio
+Other Files	Otros archivos
+API Help	Ayuda de la API
+JavaDoc Help	Ayuda de Javadoc
+Tree (Class Hierarchy)	Árbol de herencia
+All Implemented Interfaces	Interfaces implementadas
+Class Inheritance Diagram	Diagrama de herencia
+Direct Subclasses	Subclases directas
+All Known Subinterfaces	Subinterfaces conocidas
+All Known Implementing Classes	Clases que implementan la interfaz
+Class or Interface Declaration	Declaración de clase o interfaz
+Class or Interface Description	Descripción de clase o interfaz
+Property Summary	Resumen de propiedades
+Required Element Summary	Resumen de elementos obligatorios
+Optional Element Summary	Resumen de elementos opcionales
+Property Details	Detalle de propiedades
+Element Details	Detalle de elementos
+Annotation Interfaces	Interfaces de anotación
+Note:	Nota:
+Starting from the	Desde la página de
+page, you can browse the documentation using the links in each page, and in the navigation bar at the top of each page. The	puedes recorrer la documentación mediante sus enlaces y la barra de navegación. El
+and Search box allow you to navigate to specific declarations and summary pages, including:	y el buscador permiten ir directamente a declaraciones y resúmenes, entre ellos
+You can search for definitions of modules, packages, types, fields, methods, system properties and other terms defined in the API. These items can be searched using part or all of the name, optionally using "camelCase" abbreviations, or multiple search terms separated by whitespace. Some examples:	Busca módulos, paquetes, tipos, campos, métodos y otros términos de la API. Escribe el nombre completo, un fragmento, sus iniciales en camelCase o varias palabras separadas por espacios. Ejemplos:
+matches *	encuentra
+Refer to the	Consulta la
+Javadoc Search Specification	especificación de búsqueda de Javadoc
+for a full description of search features.	para conocer todas las funciones.
+The following sections describe the different kinds of pages in this collection.	Estas son las páginas que componen la referencia.
+Each module has a page that contains a list of its packages, dependencies on other modules, and services, with a summary for each. These pages may contain the following categories:	La página de cada módulo resume sus paquetes, sus dependencias y sus servicios.
+Each package has a page that contains a list of its classes and interfaces, with a summary for each. These pages may contain the following categories:	Cada paquete incluye una lista de sus tipos y un resumen de cada uno. Puede contener estas categorías:
+Each class, interface, nested class and nested interface has its own separate page. Each of these pages has three sections consisting of a declaration and description, member summary tables, and detailed member descriptions. Entries in each of these sections are omitted if they are empty or not applicable.	Cada clase o interfaz, incluso anidada, tiene su propia página con la declaración, la descripción, las tablas de miembros y el detalle de cada miembro documentado.
+Annotation interfaces have required and optional elements, but not methods. Only enum classes have enum constants. The components of a record class are displayed as part of the declaration of the record class. Properties are a feature of JavaFX.	Las interfaces de anotación tienen elementos obligatorios u opcionales. Las constantes pertenecen a enumeraciones. Los componentes del registro aparecen en su declaración. Las propiedades son una característica de JavaFX.
+The summary entries are alphabetical, while the detailed descriptions are in the order they appear in the source code. This preserves the logical groupings established by the programmer.	Los resúmenes se ordenan alfabéticamente. Los detalles siguen el orden del código fuente y conservan la agrupación de sus miembros.
+Packages and modules may contain pages with additional information related to the declarations nearby.	Los paquetes y módulos pueden incluir páginas con información adicional sobre sus declaraciones.
+There is a	La página de
+page for all packages, plus a hierarchy for each package. Each hierarchy page contains a list of classes and a list of interfaces. Classes are organized by inheritance structure starting with	abarca todos los paquetes. También hay una jerarquía por paquete, con clases e interfaces. La herencia de clases parte de
+. Interfaces do not inherit from	. Las interfaces carecen de herencia desde
+When viewing the Overview page, clicking on TREE displays the hierarchy for all packages.	Desde Inicio, Jerarquía muestra todos los paquetes.
+When viewing a particular package, class or interface page, clicking on TREE displays the hierarchy for only that package.	Desde un paquete, una clase o una interfaz, Jerarquía muestra solo ese paquete.
+page lists the static final fields and their values.	enumera los campos static final y sus valores.
+Each serializable or externalizable class has a description of its serialization fields and methods. This information is of interest to those who implement rather than use the API. While there is no link in the navigation bar, you can get to this information by going to any serialized class and clicking "Serialized Form" in the "See Also" section of the class description.	Las clases serializables o externalizables describen sus campos y métodos de serialización. Accede desde el enlace «Forma serializada» de la sección «Véase también» en la clase correspondiente.
+page contains an alphabetic index of all packages contained in the documentation.	incluye un índice alfabético de los paquetes documentados.
+page contains an alphabetic index of all classes and interfaces contained in the documentation, including annotation interfaces, enum classes, and record classes.	incluye el índice alfabético de las clases, interfaces, anotaciones, enumeraciones y registros documentados.
+contains an alphabetic index of all classes, interfaces, constructors, methods, and fields in the documentation, as well as summary pages such as	contiene un índice alfabético de clases, interfaces, constructores, métodos y campos, junto con enlaces a resúmenes como
+This help file applies to API documentation generated by the standard doclet.	Esta ayuda describe la documentación de API generada por el doclet estándar.
+exactly	exactamente
+argument;	argumento.
+otherwise.	en los demás casos.
+Class *	Clase
+Record Class *	Registro
+Enum Class *	Enumeración
+Interface *	Interfaz
+Package *	Paquete
+Module *	Módulo
+class in *	clase de
+class or interface in *	tipo de
+interface in *	interfaz de
+enum class in *	enumeración de
+exception class in *	clase de excepción de
+record class in *	registro de
+Methods inherited from class *	Métodos heredados de la clase
+Properties inherited from class *	Propiedades heredadas de la clase
+Methods inherited from interface *	Métodos heredados de la interfaz
+Fields inherited from class *	Campos heredados de la clase
+Fields inherited from interface *	Campos heredados de la interfaz
+Nested classes/interfaces inherited from class *	Tipos anidados heredados de la clase
+Nested classes/interfaces inherited from interface *	Tipos anidados heredados de la interfaz
+- Class in	- Clase de
+- Enum Class in	- Enumeración de
+- Exception Class in	- Excepción de
+- Interface in	- Interfaz de
+- Record Class in	- Registro de
+- Constructor for class *	- Constructor de
+- Constructor for exception class *	- Constructor de la excepción
+- Constructor for record class *	- Constructor del registro
+- Enum constant in enum class *	- Constante de la enumeración
+- Method in class *	- Método de la clase
+- Method in enum class *	- Método de la enumeración
+- Method in exception class *	- Método de la excepción
+- Method in interface *	- Método de la interfaz
+- Method in record class *	- Método del registro
+- Static method in class *	- Método estático de la clase
+- Static method in enum class *	- Método estático de la enumeración
+- Static method in interface *	- Método estático de la interfaz
+- Static method in record class *	- Método estático del registro
+- Static variable in class *	- Variable estática de la clase
+- module *	- Módulo
+- package *	- Paquete

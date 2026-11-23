@@ -23,6 +23,7 @@ public final class AvatarService {
     }
     public void reset() { cache.clear(); people.reset(); accountId = null; }
 
+    /** Checks per-account memory and encrypted disk caches before contacting Google. An offline lookup uses only local data. */
     public AvatarPhoto load(Account account, String sender, boolean online, Deadline deadline) throws Exception {
         deadline.check();
         if (!account.getId().equals(accountId)) { reset(); accountId = account.getId(); }

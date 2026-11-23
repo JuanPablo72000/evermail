@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
+/** Owns the reusable, exclusively leased IMAP connection and opens SMTP sessions for outgoing submissions. */
 public class MailSessionProvider implements MailGateway, AutoCloseable {
     private final AuthService auth;
     private final AccountRepository accounts;
@@ -209,6 +210,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
             return true;
         }
 
+        /** Ties this timeout to the current lease or idle period so a stale timer cannot close a later borrower's connection. */
         private synchronized void arm(long millis) {
             if (closer != null) closer.cancel(false);
             long ticket = ++generation;

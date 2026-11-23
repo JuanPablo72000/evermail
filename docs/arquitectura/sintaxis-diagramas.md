@@ -2,11 +2,15 @@
 
 Los archivos `.md` contienen texto Markdown y bloques `mermaid`. El editor procesa Markdown, pero un motor adicional interpreta los diagramas. Un error de contenido técnico, un aviso de formato Markdown y un error de sintaxis Mermaid son problemas diferentes.
 
-## Resultado de la revisión del 17 de octubre de 2026
+## Verificación del 22 de noviembre de 2026
+
+Se extrajeron y renderizaron localmente los **37 bloques Mermaid** de `docs` con el motor 11.12.0 y Edge sin interfaz. Los 37 produjeron SVG. La comparación del ER con una base SQLite creada en memoria desde `schema.sql` confirmó las siete tablas, sus 58 columnas, sus tipos y sus claves primarias. La verificación de enlaces incluyó los destinos relativos y las anclas de las guías modificadas. [Diagrama ER](../datos/diagramas/er-diagram.md) · [Esquema SQL](../../src/main/resources/db/schema.sql)
+
+## Revisión histórica del 17 de octubre de 2026
 
 Antes de modificar los archivos se extrajeron los **12 bloques Mermaid originales** y se ejecutaron tanto el análisis de sintaxis como el renderizado SVG con **Mermaid 11.12.0**, en Microsoft Edge sin interfaz. Los 12 se renderizaron correctamente. Por tanto, esta revisión **no reprodujo un fallo de sintaxis Mermaid en los originales** y no atribuye el error observado previamente a una causa que no se pudo confirmar.
 
-La documentación actual contiene **26 bloques**, entre clases, estados, secuencias, arquitectura general y ER. Se validaron extrayendo cada bloque completo, analizándolo y renderizándolo; una revisión visual de varias figuras complementó la comprobación automática. Los artefactos de esta revisión están en `build/docs-validation`, que es una carpeta temporal de compilación y puede desaparecer con `clean`.
+En aquella revisión se validaron **26 bloques** de clases, estados, secuencias, arquitectura general y ER. Una revisión visual de varias figuras complementó la comprobación automática. Los artefactos de validación en `build/docs-validation` son temporales.
 
 Las inspecciones Markdown del IDE distinguieron avisos de tablas no alineadas (`Table is not correctly formatted`) de errores de Mermaid. Las tablas de la documentación modificada se alinearon. Un aviso de alineación no implica que el diagrama tenga una gramática inválida.
 
