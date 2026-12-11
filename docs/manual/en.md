@@ -98,7 +98,7 @@ flowchart TD
 | Event | Local effect |
 |---|---|
 | Storage pressure | The 2,000,000,000-byte limit covers installation, runtime and data. All folders share a cap of 100 remote bodies. Photos are evicted first, then eligible remote bodies. Headers, the selected message, active reservations and locally recorded sends are protected during eviction. |
-| Close and reopen the window | At shutdown and next startup, Evermail clears Inbox, Drafts, their cursors and read flags, and session photos. The account, keys, Sent and outbox survive. |
+| Close and reopen the window | Evermail retains the account, keys, downloaded mail, cursors, local read flags, photos, and outgoing records. Recoverable bodies remain subject to the cache limits. |
 | Log out (**Cerrar sesión**) | Evermail removes the account's local data and keys, including its locally recorded sent messages. The provider's originals stay in the mailbox. |
 
 ## Verification and troubleshooting

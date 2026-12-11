@@ -8,8 +8,18 @@ import java.util.*;
 /** Immutable snapshots shared with the view; no JavaFX properties or controls. */
 public record MailViewState(Route route, SessionSnapshot session, boolean sessionBusy, OperationError sessionError,
                             Inbox inbox, Reader reader, Compose compose, boolean logoutConfirmation,
-                            Map<String, AvatarPhoto> avatars, boolean avatarPermissionRequired) {
-    public MailViewState { avatars = Map.copyOf(avatars); }
+                            Map<String, AvatarPhoto> avatars, boolean avatarPermissionRequired,
+                            Map<UUID, SenderLogo> brandLogos) {
+    public MailViewState {
+        avatars = Map.copyOf(avatars);
+        brandLogos = Map.copyOf(brandLogos);
+    }
+    public MailViewState(Route route, SessionSnapshot session, boolean sessionBusy, OperationError sessionError,
+                         Inbox inbox, Reader reader, Compose compose, boolean logoutConfirmation,
+                         Map<String, AvatarPhoto> avatars, boolean avatarPermissionRequired) {
+        this(route, session, sessionBusy, sessionError, inbox, reader, compose, logoutConfirmation,
+                avatars, avatarPermissionRequired, Map.of());
+    }
     public MailViewState(Route route, SessionSnapshot session, boolean sessionBusy, OperationError sessionError,
                          Inbox inbox, Reader reader, Compose compose, boolean logoutConfirmation) {
         this(route, session, sessionBusy, sessionError, inbox, reader, compose, logoutConfirmation, Map.of(), false);
@@ -29,13 +39,18 @@ public record MailViewState(Route route, SessionSnapshot session, boolean sessio
         }
         return Optional.empty();
     }
-    public record Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error, MailFolder folder) {
+    public record Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error,
+                        MailFolder folder, String query, boolean searchLimited) {
         public Inbox { items = List.copyOf(items); }
+        public Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error, MailFolder folder) {
+            this(items, loading, hasMore, stale, error, folder, "", false);
+        }
         public Inbox(List<MailHeader> items, boolean loading, boolean hasMore, boolean stale, OperationError error) {
             this(items, loading, hasMore, stale, error, MailFolder.INBOX);
         }
         public boolean empty() { return !loading && error == null && items.isEmpty(); }
         public boolean canLoadMore() { return !loading && hasMore; }
+        public boolean searching() { return !query.isEmpty(); }
     }
     public enum ReaderPhase { EMPTY, HEADER_LOADING, CONTENT_LOADING, READY, ERROR }
     public enum BodyMode { TEXT, HTML }

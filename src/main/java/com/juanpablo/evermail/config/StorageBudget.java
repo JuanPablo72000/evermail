@@ -49,10 +49,8 @@ public final class StorageBudget {
     }
 
     private static List<Path> applicationPaths() {
-        String executable = System.getProperty("jpackage.app-path");
-        if (executable != null && !executable.isBlank()) {
-            return List.of(Path.of(executable).toAbsolutePath().getParent());
-        }
+        Path installation = StorageConfig.packagedDirectory();
+        if (installation != null) return List.of(installation);
         // Development/jlink: count the actual runtime, modules, classes and resources, not the repo.
         List<Path> paths = new ArrayList<>();
         paths.add(Path.of(System.getProperty("java.home")));

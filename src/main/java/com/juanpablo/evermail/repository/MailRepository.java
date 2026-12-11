@@ -1,11 +1,15 @@
 package com.juanpablo.evermail.repository;
 
 import com.juanpablo.evermail.dao.*;
+import com.juanpablo.evermail.config.AppConstants;
+import com.juanpablo.evermail.config.Deadline;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.service.KeyStoreService;
 import com.juanpablo.evermail.util.SecurityUtil;
 import java.time.Instant;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.*;
 
 /** Reconciles provider pages with local headers and stores encrypted bodies independently of page coverage. */
@@ -60,7 +64,8 @@ public class MailRepository {
             if (cursor != null && (cursor.getUidValidity() != state.getValidity() || !cursor.getMailboxName().equals(state.getMailboxName()))) {
                 throw new MailFetchException(ErrorCode.CURSOR_INVALID, "Inbox generation changed");
             }
-            long before = cursor == null ? Long.MAX_VALUE : cursor.getBeforeUid();
+            // Search can cache sparse matches newer than the last refresh without extending its coverage.
+            long before = cursor == null ? Math.min(state.getUpper(), Long.MAX_VALUE - 1) + 1 : cursor.getBeforeUid();
             List<MailDAO.Row> rows = mails.page(c, accountId, folder, state.getMailboxName(), state.getValidity(), before, state.getLower(), size + 1);
             boolean localMore = rows.size() > size;
             List<MailHeader> headers = rows.stream().limit(size).map(MailDAO.Row::getHeader).toList();
@@ -87,21 +92,11 @@ public class MailRepository {
     public void saveMailboxPage(UUID accountId, RemoteInboxPage page, boolean refresh) throws EvermailException {
         MailFolder folder = page.getFolder();
         accounts.require(accountId);
-        if (page.getMessages().size() > 100)
-            throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Inbox page exceeds limit");
-        for (RemoteMessage message : page.getMessages()) {
-            var h = message.getHeader();
-            if (Objects.toString(h.getSubject(), "").length() > com.juanpablo.evermail.config.AppConstants.MAX_SUBJECT_CHARS
-                    || Objects.toString(h.getSenderName(), "").length() > com.juanpablo.evermail.config.AppConstants.MAX_NAME_CHARS
-                    || Objects.toString(h.getSenderEmail(), "").length() > 254
-                    || Objects.toString(h.getMessageId(), "").length() > 1024
-                    || message.getRecipients().size() > com.juanpablo.evermail.config.AppConstants.MAX_RECIPIENTS)
-                throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Inbox metadata exceeds limit");
-        }
+        validateRemoteMetadata(page.getMessages());
         if (page.getUidValidity() < 1 || page.getLowerUid() < 1 || page.getUpperUid() < page.getLowerUid()) {
             throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Invalid remote page coverage");
         }
-        transactions.write(pageStorageEstimate(page), c -> {
+        transactions.write(pageStorageEstimate(page.getMessages()), c -> {
             InboxStateDAO.Row old = states.find(c, accountId, folder);
             if (old != null && (old.getValidity() != page.getUidValidity() || !old.getMailboxName().equals(page.getMailboxName()))) {
                 Sql.update(c, "DELETE FROM mail WHERE id_account=? AND direction=? AND remote_uid IS NOT NULL", accountId, folder);
@@ -116,19 +111,7 @@ public class MailRepository {
                     throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Message lies outside inspected range");
                 }
                 present.add(uid);
-                MailDAO.Row existing = mails.findRemote(c, accountId, h.getRemoteId());
-                UUID id = existing == null ? UUID.randomUUID() : existing.getHeader().getId();
-                if (existing == null) {
-                    mails.insert(c, new MailDAO.Row(new MailHeader(id, accountId, folder.direction(),
-                            h.getRemoteId(), h.getMessageId(), null, h.getSenderEmail(), h.getSenderName(),
-                            h.getSubject() == null ? "" : h.getSubject(), h.getOccurredAt(), false, false), null));
-                } else {
-                    mails.updateRemoteSummary(c, accountId, id, h);
-                    if (folder == MailFolder.DRAFTS) {
-                        Sql.update(c, "UPDATE mail SET body_cipher=NULL,body_format=0 WHERE id_mail=?", id);
-                    }
-                }
-                recipients.replace(c, id, message.getRecipients(), false);
+                storeRemoteHeader(c, accountId, message);
             }
             List<Object> parameters = new ArrayList<>(List.of(accountId, folder, page.getUidValidity(), page.getLowerUid(), page.getUpperUid()));
             parameters.addAll(present);
@@ -149,6 +132,99 @@ public class MailRepository {
         });
     }
 
+    /** Stores sparse matches so the reader can open them, without claiming coverage of the intervening messages. */
+    public List<MailHeader> saveSearchMatches(UUID accountId, MailFolder folder, List<RemoteMessage> messages,
+                                             Deadline deadline) throws EvermailException {
+        if (messages.isEmpty()) return List.of();
+        accounts.require(accountId);
+        validateRemoteMetadata(messages);
+        var mailbox = messages.getFirst().getHeader().getRemoteId();
+        for (RemoteMessage message : messages) {
+            var id = message.getHeader().getRemoteId();
+            if (id.getFolder() != folder || id.getUid() < 1 || id.getUidValidity() < 1
+                    || !id.getMailboxName().equals(mailbox.getMailboxName()) || id.getUidValidity() != mailbox.getUidValidity()) {
+                throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Search returned an inconsistent mailbox");
+            }
+        }
+        return transactions.write(pageStorageEstimate(messages), c -> {
+            List<MailHeader> stored = new ArrayList<>();
+            for (RemoteMessage message : messages) {
+                deadline.check();
+                stored.add(storeRemoteHeader(c, accountId, message));
+            }
+            return List.copyOf(stored);
+        });
+    }
+
+    /** Scans cached, decrypted headers in batches. Search terms and indexes are kept out of SQLite. */
+    public List<MailHeader> searchCached(UUID accountId, MailFolder folder, String query, int limit,
+                                        Deadline deadline) throws EvermailException {
+        accounts.require(accountId);
+        String term = query.toLowerCase(Locale.ROOT);
+        return transactions.read(c -> {
+            InboxStateDAO.Row state = states.find(c, accountId, folder);
+            if (state == null) return List.of();
+            List<MailHeader> matches = new ArrayList<>();
+            long before = Long.MAX_VALUE;
+            while (matches.size() < limit) {
+                deadline.check();
+                var batch = mails.page(c, accountId, folder, state.getMailboxName(), state.getValidity(), before, 1, 100);
+                for (MailDAO.Row row : batch) {
+                    deadline.check();
+                    var header = row.getHeader();
+                    if (contains(header.getSubject(), term) || contains(header.getSenderEmail(), term)
+                            || contains(header.getSenderName(), term) || recipients.find(c, header.getId(), false).stream()
+                            .anyMatch(recipient -> contains(recipient.getEmail(), term) || contains(recipient.getDisplayName(), term))) {
+                        matches.add(header);
+                        if (matches.size() == limit) return matches;
+                    }
+                }
+                if (batch.size() < 100) break;
+                before = batch.getLast().getHeader().getRemoteId().getUid();
+            }
+            return matches;
+        });
+    }
+
+    private static boolean contains(String value, String term) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(term);
+    }
+
+    private MailHeader storeRemoteHeader(Connection c, UUID accountId, RemoteMessage message) throws SQLException {
+        var header = message.getHeader();
+        var remote = header.getRemoteId();
+        MailDAO.Row existing = mails.findRemote(c, accountId, remote);
+        MailHeader previous = existing == null ? null : existing.getHeader();
+        boolean draft = remote.getFolder() == MailFolder.DRAFTS;
+        UUID id = previous == null ? UUID.randomUUID() : previous.getId();
+        var stored = new MailHeader(id, accountId, remote.getFolder().direction(), remote, header.getMessageId(),
+                previous == null ? null : previous.getOutboundId(), header.getSenderEmail(), header.getSenderName(),
+                Objects.toString(header.getSubject(), ""), header.getOccurredAt(), previous != null && previous.isRead(),
+                previous != null && !draft && previous.isBodyCached());
+        if (previous == null) {
+            mails.insert(c, new MailDAO.Row(stored, null));
+        } else {
+            mails.updateRemoteSummary(c, accountId, id, header);
+            if (draft) Sql.update(c, "UPDATE mail SET body_cipher=NULL,body_format=0 WHERE id_mail=?", id);
+        }
+        recipients.replace(c, id, message.getRecipients(), false);
+        return stored;
+    }
+
+    private static void validateRemoteMetadata(List<RemoteMessage> messages) throws MailFetchException {
+        if (messages.size() > 100) throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Inbox page exceeds limit");
+        for (RemoteMessage message : messages) {
+            var h = message.getHeader();
+            if (Objects.toString(h.getSubject(), "").length() > AppConstants.MAX_SUBJECT_CHARS
+                    || Objects.toString(h.getSenderName(), "").length() > AppConstants.MAX_NAME_CHARS
+                    || Objects.toString(h.getSenderEmail(), "").length() > 254
+                    || Objects.toString(h.getMessageId(), "").length() > 1024
+                    || message.getRecipients().size() > AppConstants.MAX_RECIPIENTS) {
+                throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Inbox metadata exceeds limit");
+            }
+        }
+    }
+
     public MailHeader findHeader(UUID accountId, UUID mailId) throws EvermailException {
         accounts.require(accountId);
         MailHeader header = transactions.read(c -> mails.findHeader(c, accountId, mailId));
@@ -158,9 +234,22 @@ public class MailRepository {
         return header;
     }
 
-    private static long pageStorageEstimate(RemoteInboxPage page) {
+    /** Read a small group of optional UI headers under one SQLite read transaction. */
+    public List<MailHeader> findHeaders(UUID accountId, List<UUID> ids) throws EvermailException {
+        accounts.require(accountId);
+        return transactions.read(c -> {
+            List<MailHeader> headers = new ArrayList<>(ids.size());
+            for (UUID id : ids) {
+                MailHeader header = mails.findHeader(c, accountId, id);
+                if (header != null) headers.add(header);
+            }
+            return headers;
+        });
+    }
+
+    private static long pageStorageEstimate(List<RemoteMessage> messages) {
         long bytes = 64 * 1024;
-        for (RemoteMessage message : page.getMessages()) {
+        for (RemoteMessage message : messages) {
             RemoteMailHeader header = message.getHeader();
             bytes += 2048L + 4L * (Objects.toString(header.getSubject(), "").length()
                     + Objects.toString(header.getSenderName(), "").length()
@@ -245,7 +334,7 @@ public class MailRepository {
 
     private record StoredBody(String plainText, String html, boolean blockedRemoteImages, int imageReferencesVersion) { }
 
-    /** Session inbox/draft caches only. Accounts, credentials, sent mail and outbox are retained. */
+    /** Explicitly purges regenerable Inbox, Drafts and avatar data. Retains accounts, Sent and outbox. */
     public void clearInboxCache() throws EvermailException {
         transactions.write(c -> {
             Sql.update(c, "DELETE FROM mail WHERE direction IN ('INBOX','DRAFTS')");

@@ -1,6 +1,7 @@
 package com.juanpablo.evermail.presentation;
 
 import com.juanpablo.evermail.application.*;
+import com.juanpablo.evermail.config.AppConstants;
 import com.juanpablo.evermail.exception.ErrorCode;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.navigation.NavigationRules;
@@ -13,7 +14,8 @@ import static com.juanpablo.evermail.presentation.PresentationBackend.InboxActio
 
 /** Headless presentation. Invoke actions on the same serial dispatcher used for notifications. */
 public final class MailPresenter {
-    private enum Slot { SESSION, INBOX, READER, IMAGES, AVATAR, SEND }
+    private enum Slot { SESSION, INBOX, SEARCH, READER, IMAGES, AVATAR, BIMI, SEND }
+    private static final MailSearchResult EMPTY_SEARCH = new MailSearchResult(List.of(), false, false);
     private final PresentationBackend backend;
     private final Executor dispatcher;
     private final Consumer<MailViewState> listener;
@@ -26,6 +28,10 @@ public final class MailPresenter {
     private List<MailHeader> items = List.of();
     private InboxCursor cursor;
     private MailFolder folder = MailFolder.INBOX;
+    private String searchQuery = "";
+    private MailSearchResult searchResult = EMPTY_SEARCH;
+    private boolean searchBusy;
+    private OperationError searchError;
     private UUID selected;
     private MailHeader header;
     private MailPresentation content;
@@ -36,6 +42,10 @@ public final class MailPresenter {
     private SendPhase sendPhase = SendPhase.EDITING;
     private final LinkedHashMap<String, AvatarPhoto> avatars = new LinkedHashMap<>();
     private final LinkedHashSet<String> avatarQueue = new LinkedHashSet<>();
+    private final Map<UUID, SenderLogo> brandLogos = new HashMap<>();
+    private final LinkedHashSet<UUID> checkedBimi = new LinkedHashSet<>();
+    private final LinkedHashSet<UUID> bimiQueue = new LinkedHashSet<>();
+    private List<UUID> loadingBimi = List.of();
     private boolean avatarPermissionRequired;
     private String loadingAvatar;
     private boolean automaticImages = true;
@@ -62,10 +72,12 @@ public final class MailPresenter {
     private MailViewState snapshot() {
         return new MailViewState(disposed ? Route.CLOSED : NavigationRules.resolve(backend.session(), requested),
                 backend.session(), sessionBusy, sessionError,
-                new Inbox(items, inboxBusy, hasMore, stale, inboxError, folder),
+                searchQuery.isEmpty() ? new Inbox(items, inboxBusy, hasMore, stale, inboxError, folder)
+                        : new Inbox(searchResult.items(), searchBusy, false, searchResult.localOnly(), searchError,
+                                folder, searchQuery, searchResult.limited()),
                 new Reader(selected, header, content, readerPhase, mode, readerError, running.containsKey(Slot.IMAGES)),
                 new Compose(draft, sendPhase, sendError, discardConfirmation), logoutConfirmation,
-                avatars, avatarPermissionRequired);
+                avatars, avatarPermissionRequired, brandLogos);
     }
 
     private void publish() { listener.accept(snapshot()); }
@@ -91,7 +103,7 @@ public final class MailPresenter {
         SessionSnapshot before = backend.session();
         if (before.phase() != SessionSnapshot.Phase.LOGIN_REQUIRED && !before.hasSession()) return;
         cancelAll(); inboxBusy = false; inboxError = null; clearReader(); requested = Route.INBOX;
-        clearAvatars();
+        clearAvatars(); resetSearch(); clearBimi();
         OperationHandle<Account> task = backend.login(provider);
         version = backend.session().version();
         sessionBusy = true; sessionError = null;
@@ -144,18 +156,106 @@ public final class MailPresenter {
         Objects.requireNonNull(next);
         if (folder == next) { backToInbox(); return; }
         cancel(Slot.INBOX); cancel(Slot.READER); cancel(Slot.IMAGES); cancel(Slot.AVATAR);
+        resetSearch();
         backend.mailboxChanged();
-        clearReader(); clearAvatars();
+        clearReader(); clearAvatars(); clearBimi();
         folder = next; items = List.of(); cursor = null; hasMore = false; stale = false;
         requested = Route.INBOX;
         beginInbox(InboxAction.CACHE);
     }
 
     public synchronized void refreshInbox() {
-        if (available() && !inboxBusy) {
-            cancel(Slot.AVATAR); clearAvatars();
+        if (!available()) return;
+        if (!searchQuery.isEmpty()) {
+            if (!searchBusy) searchInbox(searchQuery);
+        } else if (!inboxBusy) {
+            cancel(Slot.AVATAR); clearAvatars(); clearBimi();
             beginInbox(InboxAction.REFRESH);
         }
+    }
+
+    public synchronized void searchInbox(String input) {
+        if (!available() || requested != Route.INBOX) return;
+        String query = input.strip();
+        if (query.isEmpty()) {
+            if (!searchQuery.isEmpty()) { resetSearch(); publish(); }
+            return;
+        }
+        if (query.length() > AppConstants.MAX_SEARCH_CHARS || query.codePoints().anyMatch(Character::isISOControl)) return;
+        cancel(Slot.SEARCH);
+        cancel(Slot.AVATAR); clearAvatars(); cancelBimiRequests();
+        if (!searchQuery.equals(query)) searchResult = EMPTY_SEARCH;
+        searchQuery = query; searchBusy = true; searchError = null;
+        var task = backend.search(folder, query);
+        publish();
+        bind(Slot.SEARCH, task, result -> {
+            searchBusy = false;
+            if (result.succeeded()) searchResult = result.value();
+            else searchError = result.error();
+            nextBimi();
+        });
+    }
+
+    private void resetSearch() {
+        cancel(Slot.SEARCH);
+        cancelBimiRequests();
+        searchQuery = ""; searchResult = EMPTY_SEARCH; searchBusy = false; searchError = null;
+    }
+
+    private List<MailHeader> visibleItems() { return searchQuery.isEmpty() ? items : searchResult.items(); }
+
+    public synchronized void requestBimi(List<UUID> mailIds) {
+        if (!available() || !bimiInbox()) return;
+        bimiQueue.clear();
+        for (UUID id : mailIds) {
+            if (bimiQueue.size() >= 24) break;
+            if (!loadingBimi.contains(id) && !checkedBimi.contains(id)
+                    && visibleItems().stream().anyMatch(mail -> mail.getId().equals(id))) bimiQueue.add(id);
+        }
+        nextBimi();
+    }
+
+    private boolean bimiInbox() {
+        SessionSnapshot session = backend.session();
+        return requested == Route.INBOX && folder == MailFolder.INBOX
+                && session.phase() == SessionSnapshot.Phase.READY
+                && session.account().getProvider() == OAuthProvider.GOOGLE;
+    }
+
+    private void nextBimi() {
+        if (!loadingBimi.isEmpty() || bimiQueue.isEmpty() || disposed || sessionBusy || inboxBusy || searchBusy || !bimiInbox()) return;
+        List<UUID> batch = bimiQueue.stream().limit(AppConstants.BIMI_BATCH_SIZE).toList();
+        bimiQueue.removeAll(batch);
+        var request = backend.bimi(batch);
+        if (request.isEmpty()) { bimiQueue.clear(); return; }
+        loadingBimi = batch;
+        bind(Slot.BIMI, request.get(), result -> {
+            loadingBimi = List.of();
+            checkedBimi.addAll(batch);
+            if (result.succeeded()) {
+                for (UUID id : batch) {
+                    SenderLogo logo = result.value().get(id);
+                    if (logo == null) continue;
+                    SenderLogo shared = brandLogos.values().stream().filter(existing -> existing.key().equals(logo.key()))
+                            .findFirst().orElse(logo);
+                    brandLogos.put(id, shared);
+                }
+            }
+            while (checkedBimi.size() > 128) brandLogos.remove(checkedBimi.removeFirst());
+            nextBimi();
+        });
+    }
+
+    private void cancelBimiRequests() {
+        cancel(Slot.BIMI);
+        bimiQueue.clear();
+        loadingBimi = List.of();
+    }
+
+    private void clearBimi() {
+        cancelBimiRequests();
+        brandLogos.clear();
+        checkedBimi.clear();
     }
 
     /** Requests come from visible rows/the reader; only one lookup runs and duplicates share its result. */
@@ -163,7 +263,9 @@ public final class MailPresenter {
         if (!available() || backend.session().account().getProvider() != OAuthProvider.GOOGLE) return;
         String address = AvatarPhoto.address(email);
         if (address.isEmpty() || avatars.containsKey(address) || address.equals(loadingAvatar)) return;
-        if (items.stream().noneMatch(mail -> AvatarPhoto.address(mail.getSenderEmail()).equals(address))) return;
+        if (requested == Route.READER) {
+            if (header == null || !AvatarPhoto.address(header.getSenderEmail()).equals(address)) return;
+        } else if (visibleItems().stream().noneMatch(mail -> AvatarPhoto.address(mail.getSenderEmail()).equals(address))) return;
         if (avatarQueue.size() < 100) avatarQueue.add(address);
         nextAvatar();
     }
@@ -188,8 +290,14 @@ public final class MailPresenter {
         avatars.clear(); avatarQueue.clear(); loadingAvatar = null; avatarPermissionRequired = false;
     }
 
+    private void cancelAvatarRequests() {
+        cancel(Slot.AVATAR);
+        avatarQueue.clear();
+        loadingAvatar = null;
+    }
+
     public synchronized void loadMore() {
-        if (available() && !inboxBusy && hasMore && cursor != null) beginInbox(InboxAction.MORE);
+        if (available() && searchQuery.isEmpty() && !inboxBusy && hasMore && cursor != null) beginInbox(InboxAction.MORE);
     }
 
     private void beginInbox(InboxAction action) {
@@ -212,13 +320,16 @@ public final class MailPresenter {
             // Cached data is displayed first. Reauthorization/offline startup never forces a network call.
             if (action == InboxAction.CACHE && backend.session().phase() == SessionSnapshot.Phase.READY)
                 beginInbox(InboxAction.REFRESH);
+            else nextBimi();
         });
     }
 
     public synchronized void openMail(UUID id) {
-        if (!available() || items.stream().noneMatch(mail -> mail.getId().equals(id))) return;
+        if (!available() || visibleItems().stream().noneMatch(mail -> mail.getId().equals(id))) return;
         cancel(Slot.READER);
         cancel(Slot.IMAGES);
+        cancelAvatarRequests();
+        cancelBimiRequests();
         if (selected != null && !selected.equals(id)) backend.readerClosed(selected);
         selected = id;
         header = null;
@@ -255,6 +366,9 @@ public final class MailPresenter {
         mode = content.getDocument() == null ? BodyMode.TEXT : BodyMode.HTML;
         header = header.withRead(true);
         items = items.stream().map(mail -> mail.getId().equals(id) ? mail.withRead(true) : mail).toList();
+        if (!searchQuery.isEmpty()) searchResult = new MailSearchResult(
+                searchResult.items().stream().map(mail -> mail.getId().equals(id) ? mail.withRead(true) : mail).toList(),
+                searchResult.localOnly(), searchResult.limited());
         publish(); // The readable body reaches JavaFX before any proxy request.
         if (automaticImages && mode == BodyMode.HTML) loadImages();
     }
@@ -307,6 +421,7 @@ public final class MailPresenter {
 
     public synchronized void backToInbox() {
         if (!available()) return;
+        if (requested == Route.READER) cancelAvatarRequests();
         cancel(Slot.READER); cancel(Slot.IMAGES); clearReader(); requested = Route.INBOX; publish();
     }
 
@@ -403,7 +518,9 @@ public final class MailPresenter {
     }
     private void clearAccountData() {
         folder = MailFolder.INBOX;
+        resetSearch();
         clearAvatars();
+        clearBimi();
         items = List.of(); cursor = null; hasMore = false; stale = false; inboxError = null;
         inboxBusy = false; logoutConfirmation = false; requested = Route.INBOX;
         clearReader(); resetDraft();

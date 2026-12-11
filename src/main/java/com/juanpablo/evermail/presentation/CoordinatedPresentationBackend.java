@@ -4,6 +4,7 @@ import com.juanpablo.evermail.application.*;
 import com.juanpablo.evermail.config.AppConstants;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.service.MailPresentationService;
+import com.juanpablo.evermail.service.PublishedBimiLogos;
 import java.util.*;
 import java.util.concurrent.CompletionStage;
 
@@ -11,6 +12,7 @@ import java.util.concurrent.CompletionStage;
 public final class CoordinatedPresentationBackend implements PresentationBackend {
     private final ApplicationCoordinator coordinator;
     private final MailPresentationService presentations = new MailPresentationService();
+    private final PublishedBimiLogos bimiLogos = new PublishedBimiLogos();
     private final java.util.concurrent.atomic.AtomicLong mailboxRevision = new java.util.concurrent.atomic.AtomicLong();
     public CoordinatedPresentationBackend(ApplicationCoordinator coordinator) { this.coordinator = Objects.requireNonNull(coordinator); }
     public SessionSnapshot session() { return coordinator.session(); }
@@ -21,6 +23,11 @@ public final class CoordinatedPresentationBackend implements PresentationBackend
         return mailbox(MailFolder.INBOX, action, cursor);
     }
     public synchronized void mailboxChanged() { mailboxRevision.incrementAndGet(); coordinator.clearPrefetch(); }
+    @Override public OperationHandle<MailSearchResult> search(MailFolder folder, String query) {
+        boolean online = session().phase() == SessionSnapshot.Phase.READY;
+        coordinator.clearPrefetch();
+        return coordinator.submit(AppConstants.INBOX_BUDGET, (b, a, d) -> b.inbox().search(a.getId(), folder, query, online, d));
+    }
     /** Captures the folder revision before submitting work so a late page cannot refill a newer folder's prefetch queue. */
     public OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
         long version = session().version();
@@ -56,6 +63,26 @@ public final class CoordinatedPresentationBackend implements PresentationBackend
     public void readerClosed(UUID mailId) { coordinator.readerClosed(mailId); }
     public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {
         return Optional.of(coordinator.avatar(email));
+    }
+    public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds) {
+        SessionSnapshot snapshot = session();
+        if (snapshot.phase() != SessionSnapshot.Phase.READY || snapshot.account().getProvider() != OAuthProvider.GOOGLE)
+            return Optional.empty();
+        return Optional.of(coordinator.present(java.time.Duration.ofSeconds(11), deadline -> {
+            deadline.check();
+            if (session().version() != snapshot.version()) return Map.of();
+            OperationHandle<Map<UUID, SenderLogo>> headers = coordinator.submit(java.time.Duration.ofSeconds(3), (b, a, d) ->
+                    a.getId().equals(snapshot.account().getId()) ? b.inbox().loadBimi(a.getId(), mailIds, d) : Map.of());
+            try {
+                var verified = headers.result().toCompletableFuture()
+                        .get(Math.min(4000, deadline.remainingMillis()), java.util.concurrent.TimeUnit.MILLISECONDS);
+                deadline.check();
+                if (!verified.succeeded() || session().version() != snapshot.version()) return Map.of();
+                return bimiLogos.resolve(verified.value(), deadline);
+            } finally {
+                headers.cancel();
+            }
+        }));
     }
     public OperationHandle<MailPresentation> content(UUID mailId) {
         OperationHandle<MailPresentation> task = coordinator.submit(AppConstants.CONTENT_BUDGET, (b, a, d) -> {

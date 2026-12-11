@@ -16,18 +16,49 @@ import static org.junit.jupiter.api.Assertions.*;
 class InboxFlowIntegrationTest {
     @TempDir Path directory;
 
-    @Test void startupClearsPreviousCacheAndRefreshKeepsCurrentSessionIds() throws Exception {
+    @Test void searchFindsAnUnloadedMessageAndFallsBackToCachedHeadings() throws Exception {
+        try (var app = new IntegrationHarness(directory.resolve("search.db"))) {
+            Account account = app.seed();
+            var ordinary = app.startReady().inbox().items();
+            app.gateway.searchMatches = IntegrationHarness.page(90, 90).getMessages();
+            app.presenter.searchInbox("Mail 90");
+            var online = app.await(s -> s.inbox().searching() && !s.inbox().loading()).inbox();
+            assertFalse(online.stale());
+            assertEquals(1, online.items().size());
+            MailHeader match = online.items().getFirst();
+            assertEquals(90, match.getRemoteId().getUid());
+            assertEquals(ordinary.stream().map(MailHeader::getId).toList(), app.context.getMails()
+                    .readInbox(account.getId(), null, 50).getItems().stream().map(MailHeader::getId).toList());
+
+            app.presenter.openMail(match.getId());
+            app.await(s -> s.reader().phase() == MailViewState.ReaderPhase.READY);
+            assertTrue(app.presenter.state().inbox().items().getFirst().isRead());
+            app.presenter.backToInbox();
+            app.gateway.offline = true;
+            app.presenter.searchInbox("MAIL 90");
+            var offline = app.await(s -> s.inbox().searching() && !s.inbox().loading()).inbox();
+            assertTrue(offline.stale());
+            assertEquals(match.getId(), offline.items().getFirst().getId());
+            app.presenter.searchInbox("");
+            assertEquals(ordinary, app.presenter.state().inbox().items());
+        }
+    }
+
+    @Test void startupShowsPreviousCacheAndRefreshKeepsExistingIds() throws Exception {
         try (var app = new IntegrationHarness(directory.resolve("inbox.db"))) {
             Account account = app.seed();
             var gate = new ScriptedMailGateway.Gate();
             app.gateway.latestGate = gate;
             app.presenter.start();
-            var cached = app.await(s -> s.inbox().loading() && s.inbox().stale());
+            var cached = app.await(s -> s.inbox().loading() && s.inbox().items().size() == 50);
             assertTrue(gate.entered.await(5, TimeUnit.SECONDS));
             assertEquals(SessionSnapshot.Phase.READY, cached.session().phase());
             assertEquals(account.getId(), cached.session().account().getId());
-            assertTrue(cached.inbox().items().isEmpty());
-            assertEquals(0, app.count("mail"));
+            assertEquals(50, cached.inbox().items().size());
+            assertEquals(50, cached.inbox().items().getFirst().getRemoteId().getUid());
+            assertEquals(50, app.count("mail"));
+            Map<Long, UUID> cachedIds = cached.inbox().items().stream().collect(Collectors.toMap(
+                    m -> m.getRemoteId().getUid(), MailHeader::getId));
 
             gate.release.countDown();
             var refreshed = app.await(s -> !s.inbox().loading());
@@ -37,12 +68,16 @@ class InboxFlowIntegrationTest {
             assertEquals(60, refreshed.inbox().items().getFirst().getRemoteId().getUid());
             assertEquals(11, refreshed.inbox().items().getLast().getRemoteId().getUid());
             assertEquals(50, refreshed.inbox().items().stream().map(MailHeader::getId).distinct().count());
+            refreshed.inbox().items().forEach(m -> {
+                UUID cachedId = cachedIds.get(m.getRemoteId().getUid());
+                if (cachedId != null) assertEquals(cachedId, m.getId());
+            });
             Map<Long, UUID> original = refreshed.inbox().items().stream().collect(Collectors.toMap(
                     m -> m.getRemoteId().getUid(), MailHeader::getId));
             app.presenter.refreshInbox();
             var again = app.await(s -> !s.inbox().loading());
             again.inbox().items().forEach(m -> assertEquals(original.get(m.getRemoteId().getUid()), m.getId()));
-            assertEquals(50, app.count("mail"));
+            assertEquals(60, app.count("mail"));
         }
     }
 
@@ -82,7 +117,7 @@ class InboxFlowIntegrationTest {
             assertEquals(sessionVersion, recovered.session().version());
             assertEquals(account.getId(), recovered.session().account().getId());
             assertEquals(60, recovered.inbox().items().getFirst().getRemoteId().getUid());
-            assertEquals(50, app.count("mail"));
+            assertEquals(60, app.count("mail"));
             assertEquals(mail.getId(), recovered.inbox().items().stream()
                     .filter(m -> m.getRemoteId().equals(mail.getRemoteId())).findFirst().orElseThrow().getId());
         }

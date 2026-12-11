@@ -1,5 +1,31 @@
 # Revisión de RAM — 16 de noviembre de 2026
 
+## Actualización del 10 de diciembre de 2026
+
+`gradlew.bat --offline measureUiMemory` registra el heap de Java, el conjunto de trabajo de Windows y la memoria privada comprometida en `build/reports/memory/ui-memory.csv`. La prueba usa Java 21.0.13, una escena de 1280 × 720, 50 correos ficticios y recolección de basura previa a cada lectura. Se compararon dos procesos independientes con la misma configuración.
+
+| Etapa | Conjunto de trabajo antes | Conjunto de trabajo después | Heap antes | Heap después |
+|---|---:|---:|---:|---:|
+| Pantalla de acceso | 432 MiB | 238 MiB | 128 MiB | 28 MiB |
+| Bandeja con 50 correos | 472 MiB | 264 MiB | 135 MiB | 33 MiB |
+| Correo en texto | 530 MiB | 275 MiB | 136 MiB | 35 MiB |
+| Primer correo HTML | 554 MiB | 330 MiB | 137 MiB | 37 MiB |
+| Regreso a la bandeja | 580 MiB | 329 MiB | 137 MiB | 37 MiB |
+
+Los logos se decodifican al prepararlos para pantalla, según el tamaño del control y la escala de Windows. Los controles comparten las copias del mismo tamaño y el panel de acceso usa la misma imagen que su fondo. La vista de acceso se libera al salir de ella y el motor HTML se inicializa al abrir el primer correo con formato. El lector reutiliza el motor y limpia el documento al salir.
+
+El conjunto de trabajo incluye páginas residentes privadas y compartidas. Las cifras dependen del estado de Windows y de lo que se haya mostrado. La prueba usa correos sin imágenes remotas y un backend simulado. La menor memoria observada corresponde a esta prueba de interfaz.
+
+### Liberación al navegar
+
+Evermail monta la vista correspondiente a la pantalla actual. Al salir de la bandeja conserva el borrador y los datos necesarios para restaurar la búsqueda, la selección y el desplazamiento. Al salir del lector o cambiar a texto, retira el listener de enlaces, cancela la carga del documento, limpia el motor y libera el visor HTML.
+
+El diagnóstico extendido usa referencias débiles a las vistas descartadas, su contenido y sus visores. Después de seis aperturas HTML y regresos a la bandeja, quedaron **0 vistas y 0 visores** de los que se siguieron. El heap fue **37,41 MiB** después del primer regreso y **37,61 MiB** después del sexto. En esa ejecución el conjunto de trabajo fue **323 y 334 MiB**, respectivamente. La recolección recupera objetos Java y el total residente también depende de las bibliotecas nativas, la JVM y Windows.
+
+Una comprobación con backend simulado observó tres hilos propios de correo, presentación y avatares al completar operaciones, cero después de 30 segundos sin trabajo y tres al ejecutar las siguientes. La conexión IMAP ociosa expira a los 30 segundos y libera sus referencias al cerrarse.
+
+## Experimento original del 16 de noviembre de 2026
+
 La revisión se realizó después de habilitar y verificar Enviados y Borradores. **Sí hay una oportunidad medible de reducir memoria en los recursos visuales de la interfaz.** Esta tarea deja el diagnóstico y un experimento reproducible; no cambia las imágenes ni su resolución en producción.
 
 ## Medición
@@ -12,7 +38,7 @@ Se ejecutó `gradlew.bat measureUiMemory` con Java 21.0.13, una ventana real de 
 | Interfaz actual cargada | 127,67 MiB | 96,50 MiB |
 | Experimento con imágenes acotadas y compartidas | 53,10 MiB | 20,88 MiB |
 
-La diferencia observada de heap es **74,57 MiB**, aproximadamente **58 %** respecto a la interfaz actual en este escenario. El CSV está en `build/reports/memory/ui-memory.csv`. El equivalente RGBA se calcula como ancho × alto × 4 de objetos `Image` distintos; no es una medición independiente de memoria nativa ni incluye las imágenes de fondo cargadas por CSS.
+La diferencia observada de heap fue **74,57 MiB**, aproximadamente **58 %** en ese escenario. El equivalente RGBA se calculó como ancho × alto × 4 de objetos `Image` distintos y cubría las imágenes asignadas a los `ImageView`.
 
 El diagnóstico solicita recolección de basura antes de medir, para reducir el efecto de objetos temporales. Su heap está configurado entre 32 y 512 MiB exclusivamente para esta tarea de Gradle. La configuración de la aplicación normal permanece intacta.
 

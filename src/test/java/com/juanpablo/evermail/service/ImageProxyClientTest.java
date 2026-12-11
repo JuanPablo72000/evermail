@@ -14,6 +14,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ImageProxyClientTest {
+    @Test void reportsProxyDenialAndKeepsTheMessageReadable() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/image", exchange -> {
+            try { exchange.sendResponseHeaders(403, -1); }
+            finally { exchange.close(); }
+        });
+        server.start();
+        var proxy = new ImageProxyClient(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/image"), "test-key");
+        try (var service = new MailPresentationService(proxy)) {
+            var message = new MailContent(UUID.randomUUID(), "Texto disponible",
+                    "<p>Texto disponible</p><img src='https://origin.invalid/picture'>", true, false, List.of());
+            var result = service.prepare(message, budget());
+            assertTrue(result.isProxyDenied());
+            assertTrue(result.getContent().isBlockedRemoteImages());
+            assertTrue(result.getDocument().contains("Texto disponible"));
+            assertFalse(result.getDocument().contains("origin.invalid"));
+        } finally { server.stop(0); }
+    }
+
     @Test void publishesFastImageWhileFirstUrlIsStillBlocked() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var executor = java.util.concurrent.Executors.newFixedThreadPool(3);

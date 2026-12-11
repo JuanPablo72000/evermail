@@ -62,13 +62,13 @@ Los plazos de operaciones ordinarias nacen al entrar al trabajador. No incluyen 
 | Cerrar ventana                        | Entrada y Borradores con sus destinatarios, vistos y cursores, además de las fotos de sesión | Cuenta, credenciales, claves, SENT y outbox         |
 | Cerrar sesión de una cuenta           | Datos locales de esa cuenta y sus claves                                   | Los correos originales del proveedor no se eliminan |
 
-`closeAsync` invalida la sesión, solicita cancelación y espera que los trabajadores dejen de usar recursos. Después `BackendAccess.close` limpia la bandeja y cierra el contexto. La ventana espera asíncronamente y comunica fallos: CLOSED es una fase del estado, no una confirmación de limpieza completada.
+`closeAsync` invalida la sesión visible, solicita cancelación y espera que los trabajadores dejen de usar recursos. Después `BackendAccess.close` cierra el contexto y conserva los datos descargados. La ventana espera el resultado asíncrono y comunica los fallos de cierre.
 
 Logout marca la cuenta DISCONNECTING, elimina claves y después datos locales bajo coordinación. Si queda incompleto, el siguiente arranque recupera el ciclo de cuenta. No equivale a revocar permisos OAuth en Google o Microsoft.
 
 ## Dónde estudiar el código y las pruebas
 
 - [ApplicationCoordinator](../../src/main/java/com/juanpablo/evermail/application/ApplicationCoordinator.java): planificación, versión y cancelación.
-- [BackendAccess](../../src/main/java/com/juanpablo/evermail/application/BackendAccess.java): limpieza ligada a la ventana.
+- [BackendAccess](../../src/main/java/com/juanpablo/evermail/application/BackendAccess.java) administra el ciclo de vida del backend.
 - [MailPresenter](../../src/main/java/com/juanpablo/evermail/presentation/MailPresenter.java): aceptación de respuestas y estado visual.
 - [Pruebas de application](../../src/test/java/com/juanpablo/evermail/application) y [presentation](../../src/test/java/com/juanpablo/evermail/presentation): colas, sesión y respuestas tardías con dobles controlados.

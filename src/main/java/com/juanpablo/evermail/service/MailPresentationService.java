@@ -8,14 +8,21 @@ import com.juanpablo.evermail.config.AppConstants;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import com.juanpablo.evermail.config.EnvConfig;
 
 /** Produces the initial safe document and resolves external resources in bounded batches for the reader. */
 public final class MailPresentationService implements AutoCloseable {
-    private final ImageProxyClient images;
+    private record DownloadedImages(Map<String, String> images, boolean proxyDenied) { }
+    private record ImageResult(String url, ImageProxyClient.Download download) { }
+    private final Supplier<ImageProxyClient> images;
     private final ThreadPoolExecutor pool = new ThreadPoolExecutor(3, 3, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(24), Thread.ofPlatform().daemon().name("evermail-images-", 0).factory());
-    public MailPresentationService() { this(new ImageProxyClient(new com.juanpablo.evermail.config.EnvConfig())); }
+    public MailPresentationService() { this(() -> new ImageProxyClient(new EnvConfig())); }
     public MailPresentationService(ImageProxyClient images) {
+        this(() -> images);
+    }
+    private MailPresentationService(Supplier<ImageProxyClient> images) {
         this.images = images;
         pool.allowCoreThreadTimeOut(true);
     }
@@ -50,11 +57,13 @@ public final class MailPresentationService implements AutoCloseable {
             // Bound all image downloads together and leave time to render the text on failure.
             long budget = Math.min(15000, deadline.remainingMillis() - 1000L);
             Deadline imageDeadline = Deadline.after(java.time.Duration.ofMillis(Math.max(1, budget)));
-            Map<String, String> downloaded = download && budget > 0 && images.configured()
-                    ? downloadImages(content.getHtml(), imageDeadline, deadline, partial -> {
-                        try { progress.accept(render(content, partial, deadline)); }
+            // Read the profile on the image worker after backend initialization, not when constructing the window.
+            ImageProxyClient proxy = download && budget > 0 ? images.get() : null;
+            DownloadedImages downloaded = proxy != null && proxy.configured()
+                    ? downloadImages(proxy, content.getHtml(), imageDeadline, deadline, partial -> {
+                        try { progress.accept(render(content, new DownloadedImages(partial, false), deadline)); }
                         catch (EvermailException failure) { throw new CompletionException(failure); }
-                    }) : Map.of();
+                    }) : new DownloadedImages(Map.of(), false);
             return render(content, downloaded, deadline);
         } catch (EvermailException e) { throw e; }
         catch (Exception e) {
@@ -62,33 +71,33 @@ public final class MailPresentationService implements AutoCloseable {
         }
     }
 
-    private MailPresentation render(MailContent content, Map<String, String> downloaded, Deadline deadline) throws EvermailException {
+    private MailPresentation render(MailContent content, DownloadedImages downloaded, Deadline deadline) throws EvermailException {
         try {
             var safe = HtmlMail.sanitize(content.getHtml(), cid -> null,
-                    downloaded::get,
+                    downloaded.images()::get,
                     false, deadline);
             deadline.check();
             var displayed = new MailContent(content.getMailId(), content.getPlainText(), content.getHtml(),
                     safe.blockedRemoteImages() || (content.isBlockedRemoteImages() && content.isLegacyImageReferences()),
                     content.isLegacyTextOnly(), content.getRecipients());
-            return new MailPresentation(displayed, HtmlMail.document(safe.html()));
+            return new MailPresentation(displayed, HtmlMail.document(safe.html()), downloaded.proxyDenied());
         } catch (EvermailException e) { throw e; }
         catch (Exception e) {
             throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Cannot prepare message for display", e);
         }
     }
 
-    private Map<String, String> downloadImages(String html, Deadline imageDeadline, Deadline deadline,
-                                              java.util.function.Consumer<Map<String, String>> progress) throws Exception {
+    private DownloadedImages downloadImages(ImageProxyClient proxy, String html, Deadline imageDeadline, Deadline deadline,
+                                            java.util.function.Consumer<Map<String, String>> progress) throws Exception {
         Set<String> urls = new LinkedHashSet<>();
         // Discover only resources accepted by the same sanitizer, including CSS backgrounds.
         HtmlMail.sanitize(html, cid -> null, url -> {
             if (urls.size() < 24) urls.add(url);
             return null;
         }, false, deadline);
-        if (urls.isEmpty()) return Map.of();
-        CompletionService<Map.Entry<String, String>> completed = new ExecutorCompletionService<>(pool);
-        List<Future<Map.Entry<String, String>>> pending = new ArrayList<>();
+        if (urls.isEmpty()) return new DownloadedImages(Map.of(), false);
+        CompletionService<ImageResult> completed = new ExecutorCompletionService<>(pool);
+        List<Future<ImageResult>> pending = new ArrayList<>();
         Map<String, String> result = new HashMap<>();
         AtomicInteger retainedChars = new AtomicInteger();
         int limit = AppConstants.MAX_INLINE_TOTAL_BYTES * 4 / 3;
@@ -96,19 +105,20 @@ public final class MailPresentationService implements AutoCloseable {
         long lastPublished = System.nanoTime();
         try {
             for (String url : urls) pending.add(completed.submit(() -> {
-                if (retainedChars.get() >= limit) return Map.entry(url, "");
-                String data = images.download(url, imageDeadline);
-                if (data == null) return Map.entry(url, "");
+                if (retainedChars.get() >= limit) return new ImageResult(url, ImageProxyClient.UNAVAILABLE);
+                var download = proxy.fetch(url, imageDeadline);
+                String data = download.data();
+                if (data == null) return new ImageResult(url, download);
                 int previous;
                 do {
                     previous = retainedChars.get();
-                    if (data.length() > limit - previous) return Map.entry(url, "");
+                    if (data.length() > limit - previous) return new ImageResult(url, ImageProxyClient.UNAVAILABLE);
                 } while (!retainedChars.compareAndSet(previous, previous + data.length()));
-                return Map.entry(url, data);
+                return new ImageResult(url, download);
             }));
             for (int i = 0; i < pending.size();) {
                 deadline.check();
-                Future<Map.Entry<String, String>> ready = completed.poll(Math.min(150, imageDeadline.remainingMillis()), TimeUnit.MILLISECONDS);
+                Future<ImageResult> ready = completed.poll(Math.min(150, imageDeadline.remainingMillis()), TimeUnit.MILLISECONDS);
                 if (ready == null) {
                     if (result.size() > published) {
                         progress.accept(Map.copyOf(result));
@@ -118,8 +128,9 @@ public final class MailPresentationService implements AutoCloseable {
                 }
                 i++;
                 try {
-                    var entry = ready.get();
-                    if (!entry.getValue().isEmpty()) result.put(entry.getKey(), entry.getValue());
+                    var image = ready.get();
+                    if (image.download().denied()) return new DownloadedImages(result, true);
+                    if (image.download().data() != null) result.put(image.url(), image.download().data());
                 } catch (ExecutionException failedImage) {
                     deadline.check(); // One bad resource must not discard other completed images.
                 }
@@ -141,6 +152,6 @@ public final class MailPresentationService implements AutoCloseable {
             pending.forEach(task -> task.cancel(true));
             pool.purge();
         }
-        return result;
+        return new DownloadedImages(result, false);
     }
 }

@@ -71,7 +71,7 @@ Después de REFRESH o MORE, el coordinador recibe encabezados y precarga cuerpos
 
 La página es de hasta 50 encabezados. `InboxCursor` usa cuenta, carpeta lógica, nombre remoto, UIDVALIDITY y UID anterior, en vez de OFFSET: recibir mensajes nuevos no desplaza las páginas antiguas. `inbox_state` registra intervalos confirmados, incluidos huecos por mensajes eliminados. Un cambio de nombre remoto o de UIDVALIDITY invalida las filas remotas de esa cuenta y carpeta. Reinspeccionar Borradores invalida los cuerpos encontrados.
 
-Las tres carpetas comparten un tope de 100 cuerpos regenerables y el presupuesto físico de 2.000.000.000 bytes para aplicación y datos. `TransactionManager` reserva antes de descargar y revalida al guardar. Retira primero fotos y luego cuerpos elegibles, conservando encabezados. Al cerrar se limpian Entrada, Borradores y fotos. Se conservan Enviados y outbox.
+Las tres carpetas comparten un tope de 100 cuerpos regenerables y el presupuesto físico de 2.000.000.000 bytes para aplicación y datos. `TransactionManager` reserva antes de descargar y revalida al guardar. Retira primero fotos y luego cuerpos elegibles, conservando encabezados. Cerrar y reabrir Evermail conserva su caché y sus registros de envío.
 
 La conexión IMAP se reutiliza con préstamo exclusivo, temporizador por generación y vencimiento de 30 s sin uso. PEEK y READ_ONLY evitan marcar leído en el proveedor. Se descarta ante fallo, cambio de credencial o cierre.
 

@@ -1,6 +1,7 @@
 package com.juanpablo.evermail.ui;
 
 import com.juanpablo.evermail.application.*;
+import com.juanpablo.evermail.config.AppConstants;
 import com.juanpablo.evermail.config.ImageSettings;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.navigation.NavigationRules.Route;
@@ -18,6 +19,7 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.*;
 import javafx.scene.control.*;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
 import javafx.stage.*;
@@ -28,14 +30,14 @@ public final class MailWindow {
     private final Runnable exit;
     private final Consumer<URI> browser;
     private final BorderPane root = new BorderPane();
-    private final View login = load("Login-Screen.fxml"), loading = load("Loading-Screen.fxml"),
-            main = load("Main-Screen.fxml"), reader = load("Reader-Screen.fxml");
-    private final Label status = new Label(), sendStatus = new Label(), readerStatus = new Label();
+    private View view;
+    private final Label status = new Label();
+    private Label sendStatus, readerStatus;
     private final BorderPane banner = new BorderPane();
     private final Button dismissBanner = new AnimatedButton();
     private final Button retry = new AnimatedButton(), authorize = new AnimatedButton(), cancelLogin = new AnimatedButton();
-    private final ListView<MailHeader> list;
-    private final SafeMailBody body;
+    private ListView<MailHeader> list;
+    private SafeMailBody body;
     private final MailPresenter presenter;
     private final ImageSettings imageSettings;
     private MailViewState state;
@@ -45,9 +47,19 @@ public final class MailWindow {
     private long version = -1;
     private Route route;
     private List<MailHeader> displayed = List.of();
+    private MailFolder displayedFolder;
+    private String displayedQuery = "";
     private Map<String, AvatarPhoto> displayedAvatars = Map.of();
+    private Map<UUID, SenderLogo> displayedLogos = Map.of();
+    private boolean logoScanScheduled;
     private String bannerKey = "", dismissedBannerKey;
     private boolean draftHadContent;
+    private long viewRevision;
+    private InboxPosition inboxPosition;
+    private UUID selectedMail;
+
+    private record InboxPosition(MailFolder folder, String query, String searchText, UUID selected,
+                                 UUID firstVisible, double scroll, boolean cc, boolean bcc) { }
 
     public MailWindow(Stage stage, PresentationBackend backend, Consumer<URI> browser, Runnable exit,
                       ImageSettings imageSettings) {
@@ -68,27 +80,7 @@ public final class MailWindow {
         dismissBanner.getStyleClass().add("banner-close");
         banner.setRight(dismissBanner); root.setTop(banner);
         dismissBanner.setOnAction(e -> { dismissedBannerKey = bannerKey; visible(banner, false); });
-        sendStatus.setWrapText(true); sendStatus.setId("sendStatus");
-        readerStatus.setWrapText(true); readerStatus.setId("readerStatus");
-        ((VBox)main.node("compose")).getChildren().add(1, sendStatus);
-        ((VBox)reader.node("reader")).getChildren().add(3, readerStatus);
-        body = new SafeMailBody(this::openLink, message -> { readerStatus.setText(message); visible(readerStatus,true); });
-        ((StackPane)reader.node("bodyHost")).getChildren().setAll(body);
-        @SuppressWarnings("unchecked") ListView<MailHeader> inbox = (ListView<MailHeader>) main.node("mailList");
-        list = inbox; list.setCellFactory(v -> new MailCell(email -> displayedAvatars.get(email), this::requestAvatar));
         presenter = new MailPresenter(backend, Platform::runLater, this::render, imageSettings.automatic());
-        wire();
-        wipePrivateViews();
-        render(presenter.state());
-        stage.setOnCloseRequest(event -> { event.consume(); close(); });
-    }
-
-    public Parent root() { return root; }
-    public void start() { presenter.start(); }
-
-    private void wire() {
-        login.button("googleButton").setOnAction(e -> presenter.login(OAuthProvider.GOOGLE));
-        login.button("microsoftButton").setOnAction(e -> presenter.login(OAuthProvider.MICROSOFT));
         cancelLogin.setOnAction(e -> presenter.cancelLogin());
         authorize.setOnAction(e -> { if (state.session().account() != null) presenter.login(state.session().account().getProvider()); });
         retry.setOnAction(e -> {
@@ -96,42 +88,88 @@ public final class MailWindow {
             else if (route == Route.READER) presenter.retryReader();
             else presenter.refreshInbox();
         });
+        render(presenter.state());
+        stage.setOnCloseRequest(event -> { event.consume(); close(); });
+    }
+
+    public Parent root() { return root; }
+    public void start() { presenter.start(); }
+
+    private View loadInbox() {
+        View main = load("Main-Screen.fxml");
+        sendStatus = new Label();
+        sendStatus.setWrapText(true); sendStatus.setId("sendStatus");
+        ((VBox)main.node("compose")).getChildren().add(1, sendStatus);
+        @SuppressWarnings("unchecked") ListView<MailHeader> inbox = (ListView<MailHeader>) main.node("mailList");
+        list = inbox;
+        long revision = viewRevision;
+        list.setCellFactory(v -> new MailCell(email -> displayedAvatars.get(email), email -> requestAvatar(email, revision),
+                id -> displayedLogos.get(id), id -> requestBimi(revision)));
         main.button("refreshButton").setOnAction(e -> presenter.refreshInbox());
+        TextField search = (TextField) main.field("searchField");
+        limitInput(search, AppConstants.MAX_SEARCH_CHARS);
+        search.setOnAction(e -> presenter.searchInbox(search.getText()));
+        main.button("searchButton").setOnAction(e -> presenter.searchInbox(search.getText()));
+        search.textProperty().addListener((o, previous, current) -> {
+            if (!rendering && view == main && (current == null || current.isBlank())) presenter.searchInbox("");
+        });
+        search.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ESCAPE) { search.clear(); e.consume(); }
+        });
         main.button("loadMoreButton").setOnAction(e -> presenter.loadMore());
         main.button("sendButton").setOnAction(e -> presenter.send());
         main.button("discardButton").setOnAction(e -> presenter.requestDiscard());
         for (String field : List.of("toField","ccField","bccField","subjectField","messageField"))
             main.field(field).textProperty().addListener((o,a,b) -> {
-                if (!rendering && !closing) presenter.editDraft(new ComposeDraft(main.field("toField").getText(),
+                if (!rendering && view == main) presenter.editDraft(new ComposeDraft(main.field("toField").getText(),
                         main.field("ccField").getText(), main.field("bccField").getText(),
                         main.field("subjectField").getText(), main.field("messageField").getText()));
             });
         list.setOnMouseClicked(e -> { if (e.getClickCount() == 2) openSelected(); });
         list.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) { openSelected(); e.consume(); } });
         list.setAccessibleText("Bandeja de entrada. Abre un correo con doble clic o Enter.");
+        limitInput(main.field("subjectField"), AppConstants.MAX_SUBJECT_CHARS);
+        limitInput(main.field("messageField"), AppConstants.MAX_BODY_BYTES);
+        for (String id : List.of("toField", "ccField", "bccField")) limitInput(main.field(id), 128_000);
+        wireSidebar(main);
+        return main;
+    }
+
+    private View loadReader() {
+        View reader = load("Reader-Screen.fxml");
+        readerStatus = new Label();
+        readerStatus.setWrapText(true); readerStatus.setId("readerStatus");
+        ((VBox)reader.node("reader")).getChildren().add(3, readerStatus);
+        body = new SafeMailBody(this::openLink, message -> { readerStatus.setText(message); visible(readerStatus,true); });
+        ((StackPane)reader.node("bodyHost")).getChildren().setAll(body);
         reader.button("backButton").setOnAction(e -> presenter.backToInbox());
         reader.button("previousButton").setOnAction(e -> presenter.previousMail());
         reader.button("nextButton").setOnAction(e -> presenter.nextMail());
         reader.button("textButton").setOnAction(e -> presenter.showText());
         reader.button("formattedButton").setOnAction(e -> presenter.showFormatted());
         reader.button("loadImagesButton").setOnAction(e -> presenter.loadImages());
-        limitInput(main.field("subjectField"), com.juanpablo.evermail.config.AppConstants.MAX_SUBJECT_CHARS);
-        limitInput(main.field("messageField"), com.juanpablo.evermail.config.AppConstants.MAX_BODY_BYTES);
-        for (String id : List.of("toField", "ccField", "bccField")) limitInput(main.field(id), 128_000);
-        for (View view : List.of(main,reader)) {
-            view.button("logoutButton").setOnAction(e -> presenter.requestLogout());
-            view.button("inboxButton").setOnAction(e -> presenter.selectFolder(MailFolder.INBOX));
-            view.button("sentButton").setOnAction(e -> presenter.selectFolder(MailFolder.SENT));
-            view.button("draftsButton").setOnAction(e -> presenter.selectFolder(MailFolder.DRAFTS));
-            view.button("settingsButton").setOnAction(e -> showSettings());
-            future(view.node("calendarButton"));
-        }
         for (String id : List.of("replyButton","forwardButton","deleteButton","archiveButton")) future(reader.node(id));
-        future(main.node("searchField"));
+        wireSidebar(reader);
+        return reader;
+    }
+
+    private void wireSidebar(View sidebar) {
+        sidebar.button("logoutButton").setOnAction(e -> presenter.requestLogout());
+        sidebar.button("inboxButton").setOnAction(e -> presenter.selectFolder(MailFolder.INBOX));
+        sidebar.button("sentButton").setOnAction(e -> presenter.selectFolder(MailFolder.SENT));
+        sidebar.button("draftsButton").setOnAction(e -> presenter.selectFolder(MailFolder.DRAFTS));
+        sidebar.button("settingsButton").setOnAction(e -> showSettings());
+        future(sidebar.node("calendarButton"));
     }
     private void openSelected() {
-        MailHeader selected = list.getSelectionModel().getSelectedItem();
+        MailHeader selected = list == null ? null : list.getSelectionModel().getSelectedItem();
         if (selected != null) presenter.openMail(selected.getId());
+    }
+    private View loadLogin() {
+        View view = load("Login-Screen.fxml");
+        view.button("googleButton").setOnAction(e -> presenter.login(OAuthProvider.GOOGLE));
+        view.button("microsoftButton").setOnAction(e -> presenter.login(OAuthProvider.MICROSOFT));
+        return view;
     }
     private static void limitInput(TextInputControl field, int maximum) {
         field.setTextFormatter(new TextFormatter<>(change -> change.getControlNewText().length() <= maximum ? change : null));
@@ -146,21 +184,13 @@ public final class MailWindow {
         rendering = true;
         try {
             state = next;
-            if (version != next.session().version()) { wipePrivateViews(); dismissConfirmation(); dismissSettings(); version = next.session().version(); }
-            boolean privateView = next.session().hasSession();
-            if (!privateView) wipePrivateViews();
-            if (route != next.route()) {
-                if (next.route() != Route.READER) body.clear();
-                route = next.route();
-                root.setCenter(switch (route) {
-                    case LOGIN -> login.root;
-                    case INBOX -> main.root;
-                    case READER -> reader.root;
-                    default -> loading.root;
-                });
+            if (version != next.session().version()) {
+                releaseView(false);
+                inboxPosition = null; selectedMail = null; draftHadContent = false;
+                dismissConfirmation(); dismissSettings(); version = next.session().version();
             }
-            login.button("googleButton").setDisable(next.sessionBusy());
-            login.button("microsoftButton").setDisable(next.sessionBusy());
+            boolean privateView = next.session().hasSession();
+            if (route != next.route()) showView(next.route());
             boolean authenticating = next.session().phase() == SessionSnapshot.Phase.AUTHENTICATING;
             visible(cancelLogin, authenticating);
             visible(authorize, privateView && !next.sessionBusy() && (next.session().phase() == SessionSnapshot.Phase.REAUTH_REQUIRED
@@ -176,7 +206,8 @@ public final class MailWindow {
                     : route == Route.RECOVERY ? "No se pudo iniciar Evermail. Revisa el almacenamiento local y vuelve a intentar."
                     : "";
             if (next.sessionError() == null) {
-                if (route == Route.INBOX && next.inbox().error() != null) message = next.inbox().error().message() + " Se conserva la copia local.";
+                if (route == Route.INBOX && next.inbox().error() != null) message = next.inbox().error().message()
+                        + (next.inbox().searching() ? "" : " Se conserva la copia local.");
                 if (route == Route.READER && next.reader().error() != null) message = next.reader().error().message();
             }
             status.setText(message);
@@ -186,13 +217,31 @@ public final class MailWindow {
             bannerKey = key;
             visible(banner, !key.equals(dismissedBannerKey)
                     && (!message.isEmpty() || retry.isVisible() || authorize.isVisible() || cancelLogin.isVisible()));
-            loading.label("loadingMessage").setText(route == Route.RECOVERY ? "No se pudo iniciar Evermail"
-                    : next.session().phase() == SessionSnapshot.Phase.LOGGING_OUT ? "Cerrando sesión…" : "Iniciando tu experiencia de Correo");
-            loading.label("loadingDetail").setText(route == Route.RECOVERY ? "Puedes reintentar sin borrar tus datos." : "Preparando el almacenamiento y la sesión…");
-            ((ProgressBar)loading.node("loadingProgress")).setProgress(route == Route.RECOVERY ? 0 : -1);
-            if (privateView) {
-                if (!displayedAvatars.equals(next.avatars())) { displayedAvatars = next.avatars(); list.refresh(); }
-                renderAccount(next.session().account()); renderInbox(next.inbox()); renderCompose(next.compose()); renderReader(next.reader());
+            switch (route) {
+                case LOGIN -> {
+                    view.button("googleButton").setDisable(next.sessionBusy());
+                    view.button("microsoftButton").setDisable(next.sessionBusy());
+                }
+                case INBOX, READER -> {
+                    if (!displayedAvatars.equals(next.avatars()) || !displayedLogos.equals(next.brandLogos())) {
+                        displayedAvatars = next.avatars();
+                        displayedLogos = next.brandLogos();
+                        if (list != null) list.refresh();
+                    }
+                    renderSidebar();
+                    if (route == Route.INBOX) {
+                        renderInbox(next.inbox());
+                        restoreInboxPosition();
+                        renderCompose(next.compose());
+                    } else renderReader(next.reader());
+                }
+                default -> {
+                    view.label("loadingMessage").setText(route == Route.RECOVERY ? "No se pudo iniciar Evermail"
+                            : next.session().phase() == SessionSnapshot.Phase.LOGGING_OUT ? "Cerrando sesión…" : "Iniciando tu experiencia de Correo");
+                    view.label("loadingDetail").setText(route == Route.RECOVERY ? "Puedes reintentar sin borrar tus datos."
+                            : "Preparando el almacenamiento y la sesión…");
+                    ((ProgressBar)view.node("loadingProgress")).setProgress(route == Route.RECOVERY ? 0 : -1);
+                }
             }
             if (!next.logoutConfirmation() && !next.compose().discardConfirmation()) dismissConfirmation();
             if (next.logoutConfirmation() || next.compose().discardConfirmation()) {
@@ -202,36 +251,60 @@ public final class MailWindow {
         } finally { rendering = false; }
     }
 
-    private void renderAccount(Account account) {
-        String name = account.getDisplayName() == null || account.getDisplayName().isBlank() ? account.getEmail() : account.getDisplayName();
-        for (View view : List.of(main,reader)) {
-            view.label("accountName").setText(name); view.label("accountEmail").setText(account.getEmail());
-            view.label("accountAvatar").setText(initial(name));
-        }
-        main.field("fromField").setText(account.getEmail());
+    private void showView(Route next) {
+        releaseView(true);
+        route = next;
+        view = switch (route) {
+            case LOGIN -> loadLogin();
+            case INBOX -> loadInbox();
+            case READER -> loadReader();
+            default -> load("Loading-Screen.fxml");
+        };
+        root.setCenter(view.root);
     }
-    private void renderInbox(Inbox inbox) {
-        main.label("folderTitle").setText(inbox.folder().title());
-        list.setAccessibleText(inbox.folder().title() + ". Abre un correo con doble clic o Enter.");
-        for (View view : List.of(main, reader)) {
-            for (MailFolder folder : MailFolder.values()) {
-                String id = switch (folder) { case INBOX -> "inboxButton"; case SENT -> "sentButton"; case DRAFTS -> "draftsButton"; };
-                view.button(id).pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("selected"), inbox.folder() == folder);
-                view.button(id).setDisable(state.sessionBusy());
-            }
+
+    private void renderSidebar() {
+        Account account = state.session().account();
+        String name = account.getDisplayName() == null || account.getDisplayName().isBlank() ? account.getEmail() : account.getDisplayName();
+        view.label("accountName").setText(name); view.label("accountEmail").setText(account.getEmail());
+        view.label("accountAvatar").setText(initial(name));
+        for (MailFolder folder : MailFolder.values()) {
+            String id = switch (folder) { case INBOX -> "inboxButton"; case SENT -> "sentButton"; case DRAFTS -> "draftsButton"; };
+            view.button(id).pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("selected"), state.inbox().folder() == folder);
+            view.button(id).setDisable(state.sessionBusy());
         }
+    }
+
+    private void renderInbox(Inbox inbox) {
+        View main = view;
+        main.field("fromField").setText(state.session().account().getEmail());
+        main.label("folderTitle").setText(inbox.folder().title());
+        if (displayedFolder != inbox.folder() || !displayedQuery.equals(inbox.query())) {
+            displayedFolder = inbox.folder(); displayedQuery = inbox.query();
+            TextInputControl field = main.field("searchField");
+            if (!field.getText().equals(displayedQuery)) field.setText(displayedQuery);
+        }
+        list.setAccessibleText(inbox.folder().title() + ". Abre un correo con doble clic o Enter.");
         if (!displayed.equals(inbox.items())) {
             UUID selected = list.getSelectionModel().getSelectedItem() == null ? null : list.getSelectionModel().getSelectedItem().getId();
             displayed = inbox.items(); list.getItems().setAll(displayed);
             if (selected != null) displayed.stream().filter(m -> m.getId().equals(selected)).findFirst().ifPresent(m -> list.getSelectionModel().select(m));
         }
-        main.label("mailCount").setText(inbox.items().size() + " Correos Cargados");
-        main.label("updatedAt").setText(inbox.loading() ? "Actualizando…" : inbox.stale() ? "Copia local; actualización pendiente" : "Bandeja disponible");
+        main.label("mailCount").setText(inbox.items().size() + (inbox.searching() ? " Resultados" : " Correos Cargados"));
+        String searchStatus = inbox.loading() ? "Buscando correos…" : inbox.error() != null ? "Búsqueda pendiente"
+                : inbox.stale() ? "Resultados en la copia local" : "Resultados del proveedor";
+        main.label("updatedAt").setText(inbox.searching()
+                ? searchStatus + (inbox.searchLimited() && !inbox.loading() ? " · Primeros 50 resultados" : "")
+                : inbox.loading() ? "Actualizando…" : inbox.stale() ? "Copia local; actualización pendiente" : "Bandeja disponible");
         main.button("refreshButton").setDisable(inbox.loading());
+        visible(main.button("loadMoreButton"), !inbox.searching());
         main.button("loadMoreButton").setDisable(!inbox.canLoadMore());
-        ((Label)list.getPlaceholder()).setText(inbox.loading() ? "Cargando correos…" : inbox.error() != null ? "No se pudo cargar la bandeja" : "No hay correos para mostrar");
+        ((Label)list.getPlaceholder()).setText(inbox.searching()
+                ? inbox.loading() ? "Buscando correos…" : inbox.error() != null ? "No se pudo completar la búsqueda" : "No hay coincidencias"
+                : inbox.loading() ? "Cargando correos…" : inbox.error() != null ? "No se pudo cargar la bandeja" : "No hay correos para mostrar");
     }
     private void renderCompose(Compose compose) {
+        View main = view;
         ComposeDraft draft = compose.draft();
         if (draft.isEmpty() && draftHadContent && compose.phase() == SendPhase.SENT) resetRecipients();
         draftHadContent = !draft.isEmpty();
@@ -252,28 +325,20 @@ public final class MailWindow {
         sendStatus.setText(message); visible(sendStatus,!message.isEmpty());
     }
     private void resetRecipients() {
-        ComposeController.of(main.node("compose")).reset();
+        if (route == Route.INBOX) ComposeController.of(view.node("compose")).reset();
     }
     private void renderReader(Reader data) {
+        View reader = view;
         reader.button("previousButton").setDisable(!state.canReadPrevious());
         reader.button("nextButton").setDisable(!state.canReadNext());
-        MailHeader selectedRow = list.getSelectionModel().getSelectedItem();
-        if (data.mailId() != null && (selectedRow == null || !data.mailId().equals(selectedRow.getId()))) {
-            for (int index = 0; index < list.getItems().size(); index++) {
-                if (list.getItems().get(index).getId().equals(data.mailId())) {
-                    list.getSelectionModel().select(index);
-                    list.scrollTo(index);
-                    break;
-                }
-            }
-        }
+        if (data.mailId() != null) selectedMail = data.mailId();
         MailHeader header = data.header();
         reader.label("readerSubject").setText(header == null ? "Cargando correo…" : "Asunto: " + header.getSubject());
         reader.label("senderName").setText(header == null ? "" : Objects.toString(header.getSenderName(),header.getSenderEmail()));
         reader.label("senderEmail").setText(header == null ? "" : header.getSenderEmail());
         AvatarImage.show(reader.label("senderAvatar"), header == null ? null : reader.label("senderName").getText(),
                 header == null ? null : displayedAvatars.get(AvatarPhoto.address(header.getSenderEmail())));
-        if (header != null) requestAvatar(header.getSenderEmail());
+        if (header != null) requestAvatar(header.getSenderEmail(), viewRevision);
         reader.label("sentAt").setText(header == null || header.getOccurredAt() == null ? "" : DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault()).format(header.getOccurredAt()));
         reader.label("recipients").setText(data.content() == null ? "" : "Para: " + data.content().getContent().getRecipients().stream().map(Recipient::getEmail).collect(java.util.stream.Collectors.joining(", ")));
         reader.button("formattedButton").setDisable(!data.hasHtml());
@@ -285,6 +350,8 @@ public final class MailWindow {
                 : data.phase() == ReaderPhase.HEADER_LOADING ? "Cargando encabezado…"
                 : data.phase() == ReaderPhase.CONTENT_LOADING ? "Cargando contenido…"
                 : data.imagesLoading() ? "Cargando imágenes… Ya puedes leer el correo."
+                : data.content() != null && data.mode() == BodyMode.HTML && data.content().isProxyDenied()
+                ? "El proxy rechazó el acceso a las imágenes externas. El correo sigue disponible."
                 : data.content() != null && data.content().getContent().isBlockedRemoteImages()
                 ? presenter.automaticImages() ? "Algunas imágenes externas no están disponibles."
                 : "La descarga automática está desactivada. Puedes cargar las imágenes de este correo." : "";
@@ -292,24 +359,95 @@ public final class MailWindow {
         body.show(data.content(),data.mode());
     }
 
-    private void wipePrivateViews() {
-        boolean previous = rendering; rendering = true;
-        try {
-            displayedAvatars = Map.of();
-            AvatarImage.show(reader.label("senderAvatar"), null, null);
-            body.clear(); displayed = List.of(); list.getItems().clear(); list.getSelectionModel().clearSelection();
-            for (View view : List.of(main,reader)) for (String id : List.of("accountName","accountEmail","accountAvatar")) view.label(id).setText("");
-            for (String id : List.of("fromField","toField","ccField","bccField","subjectField","messageField","searchField")) main.field(id).clear();
-            resetRecipients(); draftHadContent = false;
-            for (String id : List.of("readerSubject","senderName","senderEmail","senderAvatar","sentAt","recipients")) reader.label(id).setText("");
-            sendStatus.setText(""); readerStatus.setText("");
-        } finally { rendering = previous; }
+    private void releaseView(boolean rememberInbox) {
+        View previous = view;
+        if (previous == null) return;
+        if (route == Route.INBOX && rememberInbox) rememberInboxPosition();
+        view = null;
+        viewRevision++;
+        root.setCenter(null);
+        if (list != null || body != null)
+            for (String id : List.of("accountName","accountEmail","accountAvatar")) previous.label(id).setText("");
+        if (list != null) {
+            list.getSelectionModel().clearSelection();
+            list.getItems().clear();
+            for (String id : List.of("fromField","toField","ccField","bccField","subjectField","messageField","searchField"))
+                previous.field(id).clear();
+            list.setSkin(null);
+            list = null; sendStatus = null;
+            displayed = List.of(); displayedFolder = null; displayedQuery = "";
+        }
+        if (body != null) {
+            body.clear();
+            AvatarImage.show(previous.label("senderAvatar"), null, null);
+            for (String id : List.of("readerSubject","senderName","senderEmail","sentAt","recipients"))
+                previous.label(id).setText("");
+            body = null; readerStatus = null;
+        }
+        if (previous.root instanceof ScrollPane scroll) {
+            scroll.setContent(null);
+            scroll.setSkin(null);
+        }
+        displayedAvatars = Map.of();
+        displayedLogos = Map.of();
+        logoScanScheduled = false;
+        route = null;
     }
 
-    private void requestAvatar(String email) {
-        long expected = version;
+    private void rememberInboxPosition() {
+        MailHeader selected = list.getSelectionModel().getSelectedItem();
+        selectedMail = selected == null ? null : selected.getId();
+        UUID firstVisible = null;
+        if (list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow
+                && flow.getFirstVisibleCell() instanceof ListCell<?> cell && cell.getItem() instanceof MailHeader mail)
+            firstVisible = mail.getId();
+        var recipients = ComposeController.of(view.node("compose"));
+        inboxPosition = new InboxPosition(displayedFolder, displayedQuery, view.field("searchField").getText(),
+                selectedMail, firstVisible, ((ScrollPane)view.root).getVvalue(), recipients.ccExpanded(), recipients.bccExpanded());
+    }
+
+    private void restoreInboxPosition() {
+        InboxPosition saved = inboxPosition;
+        if (saved == null) return;
+        inboxPosition = null;
+        ComposeController.of(view.node("compose")).expand(saved.cc(), saved.bcc());
+        ((ScrollPane)view.root).setVvalue(saved.scroll());
+        if (saved.folder() != displayedFolder || !saved.query().equals(displayedQuery)) return;
+        view.field("searchField").setText(saved.searchText());
+        int anchor = -1;
+        for (int index = 0; index < displayed.size(); index++) {
+            UUID id = displayed.get(index).getId();
+            if (id.equals(selectedMail)) {
+                list.getSelectionModel().select(index);
+                if (!id.equals(saved.selected())) { list.scrollTo(index); return; }
+            }
+            if (id.equals(saved.firstVisible())) anchor = index;
+        }
+        if (anchor >= 0) list.scrollTo(anchor);
+    }
+
+    private void requestAvatar(String email, long expectedView) {
         Platform.runLater(() -> {
-            if (!closing && version == expected) presenter.requestAvatar(email);
+            if (!closing && viewRevision == expectedView) presenter.requestAvatar(email);
+        });
+    }
+
+    private void requestBimi(long expectedView) {
+        if (closing || logoScanScheduled || expectedView != viewRevision
+                || route != Route.INBOX || state.inbox().folder() != MailFolder.INBOX
+                || state.session().phase() != SessionSnapshot.Phase.READY
+                || state.session().account().getProvider() != OAuthProvider.GOOGLE) return;
+        logoScanScheduled = true;
+        Platform.runLater(() -> {
+            if (closing || viewRevision != expectedView) return;
+            logoScanScheduled = false;
+            if (!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) return;
+            var first = flow.getFirstVisibleCell();
+            var last = flow.getLastVisibleCell();
+            if (first == null || last == null) return;
+            int start = Math.max(0, first.getIndex());
+            int end = Math.min(list.getItems().size(), Math.min(last.getIndex() + 1, start + 24));
+            if (start < end) presenter.requestBimi(list.getItems().subList(start, end).stream().map(MailHeader::getId).toList());
         });
     }
 
@@ -411,10 +549,11 @@ public final class MailWindow {
 
     public CompletionStage<OperationResult<Void>> close() {
         if (closing) return presenter.closeAsync();
-        closing = true; dismissConfirmation(); dismissSettings(); wipePrivateViews();
-        root.setCenter(loading.root); banner.setDisable(true);
-        loading.label("loadingMessage").setText("Cerrando Evermail…");
-        loading.label("loadingDetail").setText("Esperando a que terminen las operaciones y se liberen los recursos.");
+        closing = true; dismissConfirmation(); dismissSettings();
+        releaseView(false); inboxPosition = null; selectedMail = null;
+        showView(Route.LOADING); banner.setDisable(true);
+        view.label("loadingMessage").setText("Cerrando Evermail…");
+        view.label("loadingDetail").setText("Esperando a que terminen las operaciones y se liberen los recursos.");
         CompletionStage<OperationResult<Void>> result = presenter.closeAsync();
         state = null;
         result.whenComplete((outcome,failure) -> Platform.runLater(() -> {
@@ -427,7 +566,7 @@ public final class MailWindow {
         }));
         return result;
     }
-    private void finishClose() { stage.setOnCloseRequest(null); stage.close(); exit.run(); }
+    private void finishClose() { releaseView(false); stage.setOnCloseRequest(null); stage.close(); exit.run(); }
     static String initial(String name) { return name == null || name.isBlank() ? "?" : name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT); }
     private static void visible(Node node, boolean visible) { node.setVisible(visible); node.setManaged(visible); }
     private static View load(String resource) {

@@ -518,6 +518,25 @@ class MailPresenterTest {
         assertEquals(ErrorCode.IMAP_FOLDER_NOT_FOUND, presenter.state().inbox().error().code());
     }
 
+    @Test void bimiRunsAfterInboxLoadAndIgnoresLateRepliesWhenChangingFolders() {
+        ready(SessionSnapshot.Phase.READY);
+        presenter.refreshInbox();
+        MailHeader first = mail(1), second = mail(2), third = mail(3);
+        backend.inboxes.getLast().complete(page(false, first, second, third)); flush();
+        presenter.requestBimi(List.of(first.getId(), second.getId(), first.getId()));
+        assertEquals(List.of(List.of(first.getId(), second.getId())), backend.logoBatches);
+        presenter.requestBimi(List.of(first.getId(), second.getId(), third.getId()));
+        var logo = new BimiLogo("fixture", 0, 0, 96, List.of(new BimiLogo.Path("M0 0 L96 0 L96 96 Z", "black", false)));
+        backend.logos.getFirst().complete(Map.of(first.getId(), logo)); flush();
+        assertEquals(Map.of(first.getId(), logo), presenter.state().brandLogos());
+        assertEquals(List.of(List.of(first.getId(), second.getId()), List.of(third.getId())), backend.logoBatches);
+        var pending = backend.logos.getLast();
+        presenter.selectFolder(MailFolder.SENT);
+        assertTrue(pending.cancelled);
+        pending.complete(Map.of(third.getId(), logo)); flush();
+        assertTrue(presenter.state().brandLogos().isEmpty());
+    }
+
     private final class FakeBackend implements PresentationBackend {
         List<MailFolder> folders = new ArrayList<>();
         public OperationHandle<InboxPage> mailbox(MailFolder folder, InboxAction action, InboxCursor cursor) {
@@ -528,6 +547,14 @@ class MailPresenterTest {
         public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {
             if (!enableAvatars) return Optional.empty();
             var pending = new Pending<AvatarPhoto>(session.version()); avatars.add(pending); return Optional.of(pending);
+        }
+        List<List<UUID>> logoBatches = new ArrayList<>();
+        List<Pending<Map<UUID, SenderLogo>>> logos = new ArrayList<>();
+        public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds) {
+            logoBatches.add(mailIds);
+            var pending = new Pending<Map<UUID, SenderLogo>>(session.version());
+            logos.add(pending);
+            return Optional.of(pending);
         }
         SessionSnapshot session = new SessionSnapshot(SessionSnapshot.Phase.NEW, null, 0);
         Pending<StartupResult> startup;

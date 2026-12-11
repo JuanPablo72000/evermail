@@ -63,8 +63,14 @@ class SafeMailBodyTest {
                 assertEquals(1, enhanced.getEngine().getDocument().getElementsByTagName("img").getLength());
                 // Trusted test-only inspection; sender JavaScript remains disabled.
                 assertEquals(2, ((Number) enhanced.getEngine().executeScript("document.images[0].naturalWidth")).intValue());
+                body.show(complete, BodyMode.TEXT);
+                assertTrue(body.getChildren().getFirst() instanceof TextArea);
+                body.show(complete, BodyMode.HTML);
                 return null;
             });
+            WebView reopened = rendered.poll(5, TimeUnit.SECONDS);
+            assertNotNull(reopened);
+            assertNotSame(enhanced, reopened);
         } finally { fx(() -> { body.clear(); return null; }); }
     }
 

@@ -18,8 +18,14 @@ public interface PresentationBackend {
         return inbox(action, cursor);
     }
     default void mailboxChanged() { }
+    default OperationHandle<MailSearchResult> search(MailFolder folder, String query) {
+        throw new UnsupportedOperationException("Mailbox search not supported");
+    }
     OperationHandle<MailHeader> header(UUID mailId);
     default java.util.Optional<OperationHandle<AvatarPhoto>> avatar(String email) { return java.util.Optional.empty(); }
+    default java.util.Optional<OperationHandle<java.util.Map<UUID, SenderLogo>>> bimi(java.util.List<UUID> mailIds) {
+        return java.util.Optional.empty();
+    }
     default void readerClosed(UUID mailId) { }
     OperationHandle<MailPresentation> content(UUID mailId);
     /** Optional second stage; implementations without remote images need no extra operation. */

@@ -65,7 +65,7 @@ public class BackendContext implements AutoCloseable {
         OsKeyStoreService keys = new OsKeyStoreService(security);
         try {
             Path database = StorageConfig.databasePath();
-            return new BackendContext(database, keys, new OAuthClient(), new EnvConfig(),
+            return new BackendContext(database, keys, new OAuthClient(), EnvConfig.forBackend(),
                     MailSessionProvider::new, StorageBudget.application(database));
         } catch (Exception e) {
             try {

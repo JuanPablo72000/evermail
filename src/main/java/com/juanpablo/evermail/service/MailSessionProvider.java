@@ -8,9 +8,12 @@ import com.juanpablo.evermail.util.MimeUtil;
 import com.juanpablo.evermail.util.HybridMime;
 import jakarta.mail.*;
 import jakarta.mail.internet.*;
+import jakarta.mail.search.*;
+import org.eclipse.angus.mail.imap.IMAPFolder;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Consumer;
 
 /** Owns the reusable, exclusively leased IMAP connection and opens SMTP sessions for outgoing submissions. */
 public class MailSessionProvider implements MailGateway, AutoCloseable {
@@ -20,8 +23,13 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
     private UUID reusableAccount;
     private String reusableToken;
     private MailFolder reusableFolder;
-    private static final ScheduledExecutorService CLOSER = Executors.newScheduledThreadPool(2,
-            Thread.ofPlatform().daemon().name("evermail-deadline-", 0).factory());
+    private static final ScheduledThreadPoolExecutor CLOSER = createCloser();
+
+    private static ScheduledThreadPoolExecutor createCloser() {
+        var executor = new ScheduledThreadPoolExecutor(2, Thread.ofPlatform().daemon().name("evermail-deadline-", 0).factory());
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
 
     public MailSessionProvider(AuthService auth, AccountRepository accounts) {
         this.auth = auth;
@@ -101,7 +109,9 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
             closer.cancel(false);
             // A connect timeout may already be running: never reuse a store it could still close.
             deadline.check();
-            ImapInbox opened = new ImapInbox(store, folder, uidFolder, CLOSER, role);
+            String bimiAccount = role == MailFolder.INBOX && account.getProvider() == OAuthProvider.GOOGLE
+                    ? account.getEmail() : null;
+            ImapInbox opened = new ImapInbox(store, folder, uidFolder, CLOSER, role, this::forget, bimiAccount);
             if (!opened.borrow(deadline)) throw new MessagingException("Inbox connection unavailable");
             reusable = opened;
             reusableAccount = accountId;
@@ -122,6 +132,10 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
 
     @Override public synchronized void close() {
         if (reusable != null) reusable.dispose();
+    }
+
+    private synchronized void forget(ImapInbox closed) {
+        if (reusable != closed) return;
         reusable = null;
         reusableAccount = null;
         reusableToken = null;
@@ -175,6 +189,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
     }
 
     static final class ImapInbox implements InboxSession {
+        private static final int SEARCH_BATCH = 500;
         private final Store store;
         private final Folder folder;
         private final UIDFolder uids;
@@ -184,19 +199,20 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         private boolean leased;
         private boolean broken;
         private final ScheduledExecutorService scheduler;
-
-        private ImapInbox(Store store, Folder folder, UIDFolder uids) {
-            this(store, folder, uids, CLOSER);
-        }
+        private final Consumer<ImapInbox> onClosed;
+        private final String bimiAccount;
         ImapInbox(Store store, Folder folder, UIDFolder uids, ScheduledExecutorService scheduler) {
-            this(store, folder, uids, scheduler, MailFolder.INBOX);
+            this(store, folder, uids, scheduler, MailFolder.INBOX, inbox -> {}, null);
         }
-        ImapInbox(Store store, Folder folder, UIDFolder uids, ScheduledExecutorService scheduler, MailFolder role) {
+        ImapInbox(Store store, Folder folder, UIDFolder uids, ScheduledExecutorService scheduler, MailFolder role,
+                  Consumer<ImapInbox> onClosed, String bimiAccount) {
             this.store = store;
             this.folder = folder;
             this.uids = uids;
             this.scheduler = scheduler;
             this.role = role;
+            this.onClosed = onClosed;
+            this.bimiAccount = bimiAccount;
         }
         synchronized boolean isLeased() { return leased; }
 
@@ -219,7 +235,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                     if (ticket != generation || broken) return;
                     broken = true; // Mark unavailable before releasing the monitor and closing I/O.
                 }
-                closeStore(store);
+                closeConnection();
             }, millis, TimeUnit.MILLISECONDS);
         }
 
@@ -229,13 +245,48 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                 ++generation;
                 if (closer != null) closer.cancel(false);
             }
+            closeConnection();
+        }
+
+        private void closeConnection() {
+            // Drop the cached folder and credential after the socket closes. Never enter the
+            // provider's monitor while holding this lease's monitor.
             closeStore(store);
+            onClosed.accept(this);
         }
 
         @Override
         public RemoteInboxPage fetchLatest(int size, Deadline deadline) throws EvermailException {
             try {
                 return page(folder.getMessageCount(), Long.MAX_VALUE, size, deadline);
+            } catch (StackOverflowError malformed) {
+                throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
+            } catch (Exception e) {
+                throw fetchError(e);
+            }
+        }
+
+        @Override
+        public List<RemoteMessage> search(String query, int limit, Deadline deadline) throws EvermailException {
+            try {
+                deadline.check();
+                long validity = uids.getUIDValidity();
+                var criteria = new OrTerm(new SearchTerm[]{new SubjectTerm(query), new FromStringTerm(query),
+                        new RecipientStringTerm(Message.RecipientType.TO, query),
+                        new RecipientStringTerm(Message.RecipientType.CC, query),
+                        new RecipientStringTerm(Message.RecipientType.BCC, query)});
+                List<RemoteMessage> result = new ArrayList<>();
+                for (int end = folder.getMessageCount(); end > 0 && result.size() < limit; end -= SEARCH_BATCH) {
+                    deadline.check();
+                    int first = Math.max(1, end - SEARCH_BATCH + 1);
+                    // Keep both the IMAP response and Angus's header-only fallback bounded.
+                    Message[] matches = folder.search(criteria, folder.getMessages(first, end));
+                    Arrays.sort(matches, Comparator.comparingInt(Message::getMessageNumber));
+                    int offset = Math.max(0, matches.length - (limit - result.size()));
+                    result.addAll(headers(Arrays.copyOfRange(matches, offset, matches.length), validity, deadline));
+                }
+                deadline.check();
+                return List.copyOf(result);
             } catch (StackOverflowError malformed) {
                 throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
             } catch (Exception e) {
@@ -287,14 +338,19 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                 return new RemoteInboxPage(role, folder.getFullName(), validity, 1, upper, List.of(), false);
             }
             int start = Math.max(1, end - size + 1);
-            Message[] messages = folder.getMessages(start, end);
+            List<RemoteMessage> result = headers(folder.getMessages(start, end), validity, deadline);
+            long lower = result.isEmpty() ? upper : Math.min(upper, result.getLast().getHeader().getRemoteId().getUid());
+            return new RemoteInboxPage(role, folder.getFullName(), validity, start == 1 ? 1 : lower, upper, result, start > 1);
+        }
+
+        private List<RemoteMessage> headers(Message[] messages, long validity, Deadline deadline) throws Exception {
+            if (messages.length == 0) return List.of();
             FetchProfile profile = new FetchProfile();
             profile.add(FetchProfile.Item.ENVELOPE);
             profile.add(UIDFolder.FetchProfileItem.UID);
             profile.add("Message-ID");
             folder.fetch(messages, profile);
             List<RemoteMessage> result = new ArrayList<>();
-            long lower = upper;
             for (int i = messages.length - 1; i >= 0; i--) {
                 deadline.check();
                 Message message = messages[i];
@@ -302,7 +358,6 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                     throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Inbox changed while loading; refresh again");
                 }
                 long uid = uids.getUID(message);
-                lower = Math.min(lower, uid);
                 Address[] from = message.getFrom();
                 InternetAddress sender = from != null && from.length > 0 && from[0] instanceof InternetAddress a ? a : null;
                 Date date = role == MailFolder.INBOX ? message.getReceivedDate() : message.getSentDate();
@@ -315,7 +370,31 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                         MimeUtil.boundedHeader(Objects.toString(message.getSubject(), ""), com.juanpablo.evermail.config.AppConstants.MAX_SUBJECT_CHARS),
                         date == null ? Instant.now() : date.toInstant()), MimeUtil.extractRecipients(message)));
             }
-            return new RemoteInboxPage(role, folder.getFullName(), validity, start == 1 ? 1 : lower, upper, result, start > 1);
+            return result;
+        }
+
+        @Override
+        public Map<RemoteMailId, SenderLogo> fetchBimi(Map<RemoteMailId, String> senders, Deadline deadline) throws EvermailException {
+            if (bimiAccount == null || !(folder instanceof IMAPFolder imap)
+                    || senders.isEmpty() || senders.size() > com.juanpablo.evermail.config.AppConstants.BIMI_BATCH_SIZE) return Map.of();
+            try {
+                deadline.check();
+                long validity = uids.getUIDValidity();
+                String mailbox = folder.getFullName();
+                Map<Long, String> byUid = new LinkedHashMap<>();
+                senders.forEach((id, sender) -> {
+                    if (id.getFolder() == MailFolder.INBOX && id.getUidValidity() == validity && id.getMailboxName().equals(mailbox))
+                        byUid.put(id.getUid(), sender);
+                });
+                Map<Long, SenderLogo> results = BimiIndicator.readGmail(imap, byUid, bimiAccount, deadline);
+                Map<RemoteMailId, SenderLogo> logos = new HashMap<>();
+                results.forEach((uid, logo) -> logos.put(new RemoteMailId(MailFolder.INBOX, mailbox, validity, uid), logo));
+                return logos;
+            } catch (StackOverflowError malformed) {
+                throw fetchError(new java.io.IOException("IMAP header structure exceeds limit"));
+            } catch (Exception e) {
+                throw fetchError(e);
+            }
         }
 
         @Override

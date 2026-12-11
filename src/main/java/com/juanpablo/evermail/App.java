@@ -12,6 +12,8 @@ import com.juanpablo.evermail.ui.MailWindow;
 import com.juanpablo.evermail.application.ApplicationCoordinator;
 import com.juanpablo.evermail.presentation.CoordinatedPresentationBackend;
 import javafx.application.Platform;
+import javafx.scene.control.Alert;
+import com.juanpablo.evermail.install.WindowsInstallation;
 
 /** Starts the JavaFX mail window or opens an isolated preview selected by the preview argument. */
 public class App extends Application {
@@ -21,6 +23,11 @@ public class App extends Application {
         com.juanpablo.evermail.ui.WindowAppearance.install(stage);
         String preview = getParameters().getNamed().get("preview");
         if (preview == null) {
+            if (!WindowsInstallation.claimDataAccess()) {
+                new Alert(Alert.AlertType.INFORMATION, "Evermail ya está abierto. Utiliza la ventana existente.").showAndWait();
+                Platform.exit();
+                return;
+            }
             window = new MailWindow(stage, new CoordinatedPresentationBackend(new ApplicationCoordinator()),
                     uri -> getHostServices().showDocument(uri.toString()), Platform::exit,
                     new com.juanpablo.evermail.config.ImageSettings(

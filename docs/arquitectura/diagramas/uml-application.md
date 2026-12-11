@@ -65,8 +65,8 @@ Los valores de los records se muestran como datos accesibles mediante sus acceso
 
 Un trabajador ejecuta operaciones de cuenta; otro orquesta imágenes externas. Un tercer trabajador serializa las consultas de fotos de remitentes. Al cambiar de cuenta se espera a este último antes de acceder a sus claves. El límite predeterminado es 32 operaciones pendientes, con una plaza reservada para la transición de sesión. La cola de precarga contiene hasta 100 identificadores y alimenta el trabajador de cuenta uno por uno cuando no hay trabajo de primer plano ni lector prioritario. REFRESH sustituye pendientes; MORE agrega. Un fallo distinto de MAIL_NOT_FOUND vacía los pendientes.
 
-Cada transición invalida resultados anteriores aumentando `version`. Cancelar solicita interrupción y el resultado se completa cuando el trabajo deja de usar sus recursos. Logout no ofrece cancelación individual porque puede haber comenzado a eliminar datos. `closeAsync` espera a los trabajadores antes de cerrar y limpiar el backend.
+Cada transición invalida resultados anteriores aumentando `version`. Cancelar solicita interrupción y el resultado se completa cuando el trabajo deja de usar sus recursos. Logout no ofrece cancelación individual porque puede haber comenzado a eliminar datos. `closeAsync` espera a los trabajadores antes de cerrar el backend.
 
-`BackendAccess.from` restaura mediante `StartupService` y limpia Entrada, Borradores, sus cursores y las fotos de sesión al arrancar; al cerrar vuelve a limpiarla si hubo inicialización. No borra cuentas, claves ni envíos. Esto permite recuperar restos de un cierre forzado sin reactivar contenido de otra ejecución.
+`BackendAccess.from` restaura mediante `StartupService` y conserva el correo descargado, los vistos, los cursores y las fotos. Al cerrar libera los recursos del backend para que la base pueda reabrirse con los mismos datos.
 
 Para entender prioridades, plazos y cierre con ejemplos: [sesión y concurrencia](../sesion-y-concurrencia.md). Fuente: [paquete application](../../../src/main/java/com/juanpablo/evermail/application).

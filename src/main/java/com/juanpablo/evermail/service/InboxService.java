@@ -4,7 +4,8 @@ import com.juanpablo.evermail.config.*;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.repository.MailRepository;
-import java.util.UUID;
+import java.time.Duration;
+import java.util.*;
 
 /** Loads headers and bodies for the selected provider mailbox, sharing account locking and encrypted storage with foreground and prefetch callers. */
 public class InboxService {
@@ -32,6 +33,38 @@ public class InboxService {
     public InboxPage readCached(UUID accountId, MailFolder folder, InboxCursor cursor) throws EvermailException {
         return folder == MailFolder.INBOX ? readCached(accountId, cursor)
                 : mails.readMailbox(accountId, folder, cursor, AppConstants.MAX_EMAILS_DISPLAYED);
+    }
+
+    public MailSearchResult search(UUID accountId, MailFolder folder, String query, boolean online,
+                                   Deadline deadline) throws EvermailException {
+        if (query.isBlank() || query.length() > AppConstants.MAX_SEARCH_CHARS
+                || query.codePoints().anyMatch(Character::isISOControl)) {
+            throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Invalid search query");
+        }
+        int size = AppConstants.MAX_EMAILS_DISPLAYED;
+        Duration remoteBudget = deadline.remaining().minusSeconds(4);
+        if (online && remoteBudget.isPositive()) {
+            Deadline remoteDeadline = Deadline.after(remoteBudget);
+            try {
+                return coordinator.exclusive(accountId, remoteDeadline, () -> {
+                    try (InboxSession session = gateway.openMailbox(accountId, folder, remoteDeadline)) {
+                        var matches = session.search(query, size + 1, remoteDeadline);
+                        remoteDeadline.check();
+                        var headers = mails.saveSearchMatches(accountId, folder,
+                                matches.subList(0, Math.min(size, matches.size())), remoteDeadline);
+                        return new MailSearchResult(headers, false, matches.size() > size);
+                    }
+                });
+            } catch (EvermailException unavailable) {
+                switch (unavailable.getErrorCode()) {
+                    case IMAP_CONNECTION_FAILED, IMAP_FETCH_FAILED, IMAP_FOLDER_NOT_FOUND,
+                            LOCAL_TIMEOUT, NETWORK_TIMEOUT, OAUTH_CONNECTION_FAILED -> deadline.check();
+                    default -> throw unavailable;
+                }
+            }
+        }
+        var matches = mails.searchCached(accountId, folder, query, size + 1, deadline);
+        return new MailSearchResult(matches.subList(0, Math.min(size, matches.size())), true, matches.size() > size);
     }
 
     public InboxPage refresh(UUID accountId, Deadline deadline) throws EvermailException {
@@ -75,6 +108,32 @@ public class InboxService {
 
     public MailHeader openHeader(UUID accountId, UUID mailId) throws EvermailException {
         return mails.findHeader(accountId, mailId);
+    }
+
+    public Map<UUID, SenderLogo> loadBimi(UUID accountId, List<UUID> mailIds, Deadline deadline) throws EvermailException {
+        if (mailIds.isEmpty() || mailIds.size() > AppConstants.BIMI_BATCH_SIZE) return Map.of();
+        Map<RemoteMailId, String> senders = new LinkedHashMap<>();
+        Map<RemoteMailId, UUID> idsByRemote = new HashMap<>();
+        for (MailHeader header : mails.findHeaders(accountId, mailIds)) {
+            deadline.check();
+            RemoteMailId remote = header.getRemoteId();
+            if (remote != null && remote.getFolder() == MailFolder.INBOX && header.getSenderEmail() != null) {
+                senders.put(remote, header.getSenderEmail());
+                idsByRemote.put(remote, header.getId());
+            }
+        }
+        if (senders.isEmpty()) return Map.of();
+        Map<RemoteMailId, SenderLogo> results = coordinator.exclusive(accountId, deadline, () -> {
+            try (InboxSession session = gateway.openInbox(accountId, deadline)) {
+                return session.fetchBimi(senders, deadline);
+            }
+        });
+        Map<UUID, SenderLogo> logos = new HashMap<>();
+        results.forEach((remote, logo) -> {
+            UUID id = idsByRemote.get(remote);
+            if (id != null) logos.put(id, logo);
+        });
+        return logos;
     }
 
     /** Metadata only: safe to release from the coordinator without doing disk I/O. */

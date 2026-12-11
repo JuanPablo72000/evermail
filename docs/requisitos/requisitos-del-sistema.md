@@ -69,9 +69,10 @@ configuración correspondiente del proveedor.
 Incluye acceso y cierre de sesión, restauración de sesión disponible, bandeja con
 caché y paginación, lectura en texto o HTML seguro, y envío de mensajes nuevos en
 texto plano. Enviados y Borradores consultan sus respectivas carpetas del proveedor.
+La búsqueda por asunto, remitente y destinatario se realiza en la carpeta activa. Si el proveedor no está disponible, Evermail consulta los encabezados locales y señala el alcance de esos resultados.
 
 Quedan fuera: responder, reenviar, archivar, eliminar correo remoto, gestionar
-etiquetas, buscar, notas, calendario, gestión de varias cuentas simultáneas,
+etiquetas, notas, calendario, gestión de varias cuentas simultáneas,
 edición de borradores remotos y envío o descarga de adjuntos. La existencia de clases o controles visuales
 relacionados no amplía el alcance. Las imágenes incrustadas admitidas por el lector
 no equivalen a una función de gestión de adjuntos.

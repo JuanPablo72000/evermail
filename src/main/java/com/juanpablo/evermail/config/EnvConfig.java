@@ -11,12 +11,31 @@ public class EnvConfig {
     private final Function<String, String> values;
 
     public EnvConfig() {
-        Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        values = dotenv::get;
+        this(readSettings(false));
     }
 
     public EnvConfig(Function<String, String> values) {
         this.values = values;
+    }
+
+    public static EnvConfig forBackend() throws ConfigurationException {
+        try {
+            return new EnvConfig(readSettings(true));
+        } catch (IllegalStateException unavailable) {
+            throw new ConfigurationException(ErrorCode.CONFIG_INVALID, "Cannot open the installed provider settings");
+        }
+    }
+
+    private static Function<String, String> readSettings(boolean initialize) {
+        var installation = StorageConfig.packagedDirectory();
+        if (installation == null) return Dotenv.configure().ignoreIfMissing().load()::get;
+        try {
+            return InstalledConfiguration.load(installation, StorageConfig.dataDirectory(), initialize);
+        } catch (Exception unavailable) {
+            if (initialize) throw new IllegalStateException("Cannot open the installed provider settings");
+            // The backend will report the problem. The reader can start with external images off.
+            return name -> null;
+        }
     }
 
     public String imageProxyUrl() { return values.apply("IMAGE_PROXY_URL"); }

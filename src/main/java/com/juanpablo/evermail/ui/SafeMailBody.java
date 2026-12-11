@@ -14,15 +14,18 @@ import javafx.scene.web.WebView;
 import javafx.util.Duration;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import org.w3c.dom.events.EventListener;
 import org.w3c.dom.events.EventTarget;
 
 /** Renders only the sanitized document prepared by the backend. No session or credentials enter this view. */
 public final class SafeMailBody extends StackPane {
     private final TextArea text = new TextArea();
-    private final WebView web = new WebView();
     private final PauseTransition timeout = new PauseTransition(Duration.millis(AppConstants.CONTENT_BUDGET.toMillis()));
     private final Consumer<URI> openLink;
     private final Consumer<String> notice;
+    private WebView web;
+    private EventTarget linkDocument;
+    private EventListener linkListener;
     private MailPresentation current;
     private BodyMode mode;
     private boolean htmlActive;
@@ -31,23 +34,28 @@ public final class SafeMailBody extends StackPane {
         this.openLink = openLink; this.notice = notice;
         setMinSize(0, 0);
         text.setEditable(false); text.setWrapText(true); text.getStyleClass().add("reader-text");
-        web.setMinSize(0, 0); web.setContextMenuEnabled(false);
-        var engine = web.getEngine();
+        timeout.setOnFinished(e -> fallback());
+        getChildren().setAll(text);
+    }
+
+    private void initializeWebView() {
+        WebView renderer = new WebView();
+        web = renderer;
+        renderer.setMinSize(0, 0); renderer.setContextMenuEnabled(false);
+        var engine = renderer.getEngine();
         engine.setJavaScriptEnabled(false);
         engine.setCreatePopupHandler(features -> null);
         engine.setConfirmHandler(message -> false);
         engine.setPromptHandler(prompt -> null);
         engine.locationProperty().addListener((o, old, location) -> {
-            if (location != null && !location.isEmpty() && !location.equals("about:blank")) fallback();
+            if (web == renderer && location != null && !location.isEmpty() && !location.equals("about:blank")) fallback();
         });
         engine.getLoadWorker().stateProperty().addListener((o, old, state) -> {
-            if (!htmlActive) return;
+            if (web != renderer || !htmlActive) return;
             if (state == Worker.State.SUCCEEDED) {
-                timeout.stop(); updateBody(); attachLinks(); getChildren().setAll(web);
+                timeout.stop(); updateBody(); attachLinks(); getChildren().setAll(renderer);
             } else if (state == Worker.State.FAILED) fallback();
         });
-        timeout.setOnFinished(e -> fallback());
-        getChildren().setAll(text);
     }
 
     /** Updates the DOM in place for another HTML snapshot of the same mail ID. A new message or mode resets the renderer. */
@@ -60,11 +68,13 @@ public final class SafeMailBody extends StackPane {
             if (web.getEngine().getLoadWorker().getState() == Worker.State.SUCCEEDED) updateBody();
             return;
         }
-        clear();
+        boolean formatted = presentation != null && requestedMode == BodyMode.HTML && presentation.getDocument() != null;
+        resetPage(!formatted);
         current = presentation; mode = requestedMode;
         if (presentation == null) return;
         text.setText(presentation.getContent().getPlainText());
-        if (requestedMode == BodyMode.HTML && presentation.getDocument() != null) {
+        if (formatted) {
+            if (web == null) initializeWebView();
             htmlActive = true;
             timeout.playFromStart();
             web.getEngine().loadContent(presentation.getDocument(), "text/html");
@@ -120,16 +130,17 @@ public final class SafeMailBody extends StackPane {
     }
 
     private void fallback() {
-        htmlActive = false; timeout.stop(); web.getEngine().getLoadWorker().cancel();
-        getChildren().setAll(text);
+        releasePage(true);
         notice.accept("No se pudo mostrar el formato. Se muestra el texto disponible.");
     }
 
     private void attachLinks() {
         var doc = web.getEngine().getDocument();
         if (doc == null) return;
+        detachLinks();
         java.util.UUID expected = current.getContent().getMailId();
-        ((EventTarget) doc).addEventListener("click", event -> {
+        linkDocument = (EventTarget) doc;
+        linkListener = event -> {
             event.preventDefault();
             if (!htmlActive || current == null || !current.getContent().getMailId().equals(expected) || doc != web.getEngine().getDocument()) return;
             Node node = event.getTarget() instanceof Node value ? value : null;
@@ -138,12 +149,39 @@ public final class SafeMailBody extends StackPane {
                 if (HtmlMail.safeLink(href)) { openLink.accept(URI.create(href)); return; }
                 node = node.getParentNode();
             }
-        }, true);
+        };
+        linkDocument.addEventListener("click", linkListener, true);
+    }
+
+    private void detachLinks() {
+        if (linkDocument == null) return;
+        linkDocument.removeEventListener("click", linkListener, true);
+        linkDocument = null;
+        linkListener = null;
     }
 
     public void clear() {
-        htmlActive = false; timeout.stop(); current = null; mode = null;
-        web.getEngine().getLoadWorker().cancel(); web.getEngine().loadContent("");
-        text.clear(); getChildren().setAll(text);
+        resetPage(true);
+    }
+
+    private void resetPage(boolean releaseRenderer) {
+        releasePage(releaseRenderer);
+        current = null;
+        mode = null;
+        text.clear();
+    }
+
+    private void releasePage(boolean releaseRenderer) {
+        htmlActive = false;
+        timeout.stop();
+        detachLinks();
+        var previous = web;
+        if (releaseRenderer) web = null;
+        getChildren().setAll(text);
+        if (previous != null) {
+            var engine = previous.getEngine();
+            engine.getLoadWorker().cancel();
+            engine.load(null);
+        }
     }
 }

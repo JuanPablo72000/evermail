@@ -1,7 +1,11 @@
 .inbox { -fx-padding: 1.15em 1.6em; -fx-spacing: 0.4em; -fx-background-color: #1e1527; }
-.inbox-heading { -fx-hgap: 0.6em; -fx-vgap: 0.4em; -fx-alignment: center-left; }
-.inbox-heading .section-title { -fx-font-size: 1.3em; }
-.search-box { -fx-background-color: rgba(217,217,217,0.2); -fx-background-radius: 0.6em; -fx-padding: 0.1em 0.6em; -fx-spacing: 0.5em; -fx-alignment: center-left; -fx-pref-width: 21em; -fx-pref-height: 2.5em; }
+.inbox-heading { -fx-hgap: 0.6em; -fx-vgap: 0.4em; -fx-alignment: center-right; }
+.inbox-heading .section-title { -fx-font-size: 1.3em; -fx-min-width: 10em; -fx-pref-width: 10em; }
+.inbox-controls { -fx-alignment: center-right; -fx-spacing: 0.6em; }
+.search-box { -fx-background-color: rgba(217,217,217,0.2); -fx-background-radius: 0.6em; -fx-padding: 0 0.65em; -fx-spacing: 0.5em; -fx-alignment: center-left; -fx-pref-width: 18em; -fx-max-width: 18em; -fx-min-height: 35px; -fx-pref-height: 35px; -fx-max-height: 35px; }
+.inbox-controls .icon-button { -fx-min-width: 35px; -fx-pref-width: 35px; -fx-max-width: 35px; -fx-min-height: 35px; -fx-pref-height: 35px; -fx-max-height: 35px; -fx-padding: 0; }
+.search-box .search-button { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0.12em; -fx-opacity: 0.78; -fx-cursor: hand; }
+.search-box .search-button:focused, .search-box .search-button:hover { -fx-background-color: transparent; -fx-opacity: 1; }
 .search-box .text-field { -fx-background-color: transparent; -fx-padding: 0; -fx-font-size: 1.1em; }
 .inbox-list { -fx-background-color: transparent; -fx-padding: 0; }
 .inbox-list .list-cell { -fx-background-color: transparent; -fx-text-fill: white; -fx-padding: 0.15em 0.2em 0.45em; }

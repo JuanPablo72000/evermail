@@ -24,12 +24,8 @@ public interface BackendAccess extends AutoCloseable {
     /** Transfers ownership of an assembled context to this adapter. */
     static BackendAccess from(BackendContext context) {
         return new BackendAccess() {
-            private boolean initialized;
             public StartupResult start(Deadline deadline) throws Exception {
-                StartupResult result = context.getStartup().start(deadline);
-                initialized = true;
-                context.getMails().clearInboxCache(); // Also recover cache left by a forced shutdown.
-                return result;
+                return context.getStartup().start(deadline);
             }
             public Account login(OAuthProvider provider, CancellationToken cancellation) throws Exception {
                 context.closeMailConnections();
@@ -45,11 +41,7 @@ public interface BackendAccess extends AutoCloseable {
                 return context.getAvatars().load(account, email, online, deadline);
             }
             public void resetAvatars() { context.getAvatars().reset(); }
-            public void close() throws Exception {
-                try {
-                    if (initialized) context.getMails().clearInboxCache();
-                } finally { context.close(); }
-            }
+            public void close() throws Exception { context.close(); }
         };
     }
 }

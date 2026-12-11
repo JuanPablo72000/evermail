@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Only the remote boundary is simulated; services and persistence remain real. */
 final class ScriptedMailGateway implements MailGateway {
     volatile RemoteInboxPage page;
+    volatile List<RemoteMessage> searchMatches = List.of();
     volatile boolean offline, loseAcknowledgement;
     volatile Gate latestGate, contentGate;
     volatile OutboxMessage submitted;
@@ -55,6 +56,10 @@ final class ScriptedMailGateway implements MailGateway {
             }
             public RemoteInboxPage fetchBefore(InboxCursor cursor, int size, Deadline budget) {
                 throw new IllegalStateException("Pagination is outside these scenarios");
+            }
+            public List<RemoteMessage> search(String query, int limit, Deadline budget) throws EvermailException {
+                if (offline) throw new MailFetchException(ErrorCode.NETWORK_TIMEOUT, "Simulated offline transport");
+                return searchMatches.stream().limit(limit).toList();
             }
             public RemoteMailContent fetchContent(RemoteMailId id, Deadline budget) throws EvermailException {
                 bodyRequests.incrementAndGet();

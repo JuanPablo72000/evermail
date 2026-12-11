@@ -5,11 +5,16 @@ public final class MailPresentation {
     private final MailContent content;
     private final String document;
     private final DisplayNode body;
+    private final boolean proxyDenied;
     public record DisplayNode(String tag, String text, java.util.Map<String, String> attributes,
                               java.util.List<DisplayNode> children) { }
     public MailPresentation(MailContent content, String document) {
+        this(content, document, false);
+    }
+    public MailPresentation(MailContent content, String document, boolean proxyDenied) {
         this.content = content;
         this.document = document;
+        this.proxyDenied = proxyDenied;
         this.body = document == null ? null : snapshot(org.jsoup.Jsoup.parse(document).body());
     }
     /** Immutable sanitized DOM snapshot, prepared on the backend for incremental image updates. */
@@ -44,4 +49,5 @@ public final class MailPresentation {
     public DisplayNode getBody() { return body; }
     public MailContent getContent() { return content; }
     public String getDocument() { return document; }
+    public boolean isProxyDenied() { return proxyDenied; }
 }

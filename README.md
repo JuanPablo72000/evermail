@@ -1,134 +1,79 @@
 # Evermail
 
-Evermail es un cliente de correo de escritorio desarrollado con **Java 21 y JavaFX**. Su objetivo es ofrecer acceso al correo de Google y Microsoft de forma **ligera, ágil, segura y privada**, con almacenamiento local protegido mediante cifrado.
+Evermail es un cliente de correo de escritorio para Windows. Permite consultar tu buzón, leer correo descargado sin conexión y redactar y enviar mensajes de texto plano. Utiliza JavaFX, OAuth 2.0, IMAP y SMTP.
 
-La aplicación se comunica directamente con los proveedores: OAuth2 para autorizar el acceso e IMAP/SMTP para recibir y enviar correo. Las imágenes externas de los mensajes se descargan mediante un [proxy de Azure configurable](docs/desarrollo/proxy-imagenes.md).
+## Instalar en Windows
 
-**Documentación de la versión 1.0.0** · [Manual en español](docs/manual/es.md) · [English handbook](docs/manual/en.md) · [Diagramas](docs/arquitectura/README.md)
+Evermail 1.0.1 se distribuye como un instalador para Windows 10 y 11 de 64 bits en equipos x64. El archivo generado está en `instaladores/` dentro del proyecto. [Abrir el instalador local de Evermail](instaladores/Evermail-1.0.1-windows-x64.exe)
 
-## Funciones disponibles
+1. Abre `Evermail-1.0.1-windows-x64.exe` y pulsa **Siguiente**.
+2. Acepta la carpeta propuesta o elige una carpeta de instalación. Pulsa **Instalar**.
+3. Deja seleccionada la opción **Abrir Evermail** y pulsa **Finalizar**. Después podrás abrirlo desde el menú Inicio.
 
-La [especificación de requisitos del sistema](docs/requisitos/requisitos-del-sistema.md) desarrolla este alcance con criterios de aceptación y decisiones abiertas. Es un borrador inicial para revisión.
+El asistente instala Evermail para tu usuario de Windows e incluye Java 21, JavaFX y las demás dependencias. Puede completarse sin Internet ni permisos de administrador. El binario generado localmente carece de firma de código y Windows puede mostrar un aviso de SmartScreen. El archivo de `instaladores/` es un artefacto local de compilación.
 
-- Iniciar sesión mediante OAuth2 y cerrar sesión.
-- Consultar Entrada, Enviados y Borradores del proveedor.
-- Leer correos recibidos en HTML seguro o texto, con alternativa de texto disponible.
-- Redactar y enviar correos nuevos en texto plano.
-- Mostrar inicialmente los **50 correos más recientes** de la bandeja.
-- Añadir otros **50 correos** cada vez que se seleccione **Cargar más**.
-- Conservar los envíos locales confirmados y recuperar intentos interrumpidos. Al cerrar la ventana se limpian Entrada, Borradores y fotos de sesión. La caché remota de Enviados permanece disponible.
-- Navegar con Anterior/Siguiente por la carpeta cargada, ver fotos de remitentes Google disponibles y elegir la carga automática o manual de imágenes externas.
+### Primera apertura
 
-## Rendimiento esperado
+Elige tu proveedor en Evermail y autoriza el acceso en el navegador. La aplicación instalada admite el registro público que trae el instalador y guarda cualquier configuración privada en el perfil de Windows, cifrada con DPAPI para ese usuario. Las instalaciones nuevas pueden iniciar el flujo de Microsoft directamente. Para Gmail, el administrador de Evermail debe aprovisionar el registro de Google en el perfil. La clave del proxy de imágenes se aprovisiona del mismo modo si se usa ese servicio. [Configuración de la instalación](docs/desarrollo/configuracion-oauth.md#aplicación-instalada-en-windows)
 
-La lectura híbrida, sus límites y migración se describen en [Lectura HTML/texto](docs/desarrollo/lector-correo.md). Las [vistas JavaFX](docs/desarrollo/previsualizar-interfaz.md) están conectadas al presentador y al backend. Google fue confirmado por el usuario; Microsoft continúa en diagnóstico.
+### Actualizar o reinstalar
 
-Estos tiempos son **objetivos de mejora pospuestos para el MVP de uso personal**,
-por decisión del usuario el 11 de octubre de 2026; no son garantías implementadas.
+Cierra Evermail, abre el instalador de la versión que quieras instalar y sigue el asistente. Si encuentra una instalación previa, propone su misma carpeta. Los datos están en el perfil de Windows y se conservan al actualizar. Una reinstalación con el mismo usuario de Windows recupera la cuenta y la caché conservadas junto con sus claves. Si el proveedor solicita renovar el acceso, elige **Volver a autorizar**.
 
-| Operación | Objetivo máximo |
-|---|---:|
-| Pantalla de carga inicial | 5 segundos |
-| Carga de la bandeja de entrada | 5 segundos |
-| Abrir un correo | 2 segundos |
-| Cargar el contenido después de abrirlo | 2 segundos adicionales |
-| Tiempo total para poder leer un correo | 4 segundos |
-| Envío de un correo nuevo | 4 segundos |
+### Desinstalar
 
-El tiempo que la persona necesite para autorizar OAuth2 queda separado del arranque. La caché local debe reducir la dependencia de la red y las operaciones de entrada/salida deben ejecutarse fuera del hilo de interfaz.
+Abre **Desinstalar Evermail** en el menú Inicio o abre Evermail en **Configuración → Aplicaciones → Aplicaciones instaladas** para desinstalarlo. Cierra la ventana de Evermail antes de continuar.
 
-Los tiempos de red dependen del proveedor y de la conexión. La interfaz informa cargas y errores y bloquea reenvíos inciertos; falta medir los flujos con cuentas reales. No se simula éxito ni se reenvía automáticamente un mensaje cuyo resultado sea incierto.
+- **Desinstalar solo Evermail y conservar mis datos locales** guarda la cuenta, el correo descargado, las preferencias, la configuración y las claves para reinstalar con el mismo usuario. Es la opción predeterminada.
+- **Desinstalar Evermail y eliminar mis datos locales** también elimina la base de datos, las preferencias, la configuración cifrada, el `.env` del perfil anterior si existe y las claves asociadas. El correo original permanece en el proveedor.
 
-## Seguridad y privacidad
+La desinstalación silenciosa conserva los datos. Para solicitar su borrado explícito en modo silencioso, ejecuta el desinstalador con `/VERYSILENT /PURGELOCALDATA`.
 
-La autorización utiliza OAuth2 con PKCE y validación OIDC. Los tokens, cuerpos de correo, fotos y metadatos privados de mensajes y destinatarios se protegen con AES-256-GCM y claves por cuenta en el almacén del sistema. SQLite conserva legibles la identidad de cuenta y metadatos operativos como UID, carpetas, fechas y estados. [Modelo de datos](docs/datos/diagramas/er-diagram.md)
+## Qué puedes hacer
 
-La integración conserva PKCE y validación OIDC, exige TLS para el correo y evita mostrar credenciales en la interfaz o errores. El cierre de sesión elimina la cuenta, sus datos dependientes en SQLite y su clave, con recuperación ante fallos. No revoca el consentimiento remoto. Los adjuntos no forman parte del MVP. Consulta las [protecciones y límites de seguridad](docs/desarrollo/configuracion-oauth.md#protecciones-conservadas-y-reforzadas); no se afirma ausencia total de vulnerabilidades.
+- Autorizar Google o Microsoft mediante el navegador. Gmail está confirmado en uso real. Las cuentas personales de Microsoft siguen en diagnóstico por rechazos de acceso en IMAP y SMTP.
+- Consultar **Bandeja de Entrada**, **Enviados** y **Borradores** del proveedor. Cada carpeta muestra hasta 50 mensajes inicialmente y permite cargar otros 50. Usa **Anterior** y **Siguiente** para recorrer los mensajes cargados.
+- La próxima actualización añade búsqueda por asunto, remitente y destinatario en la carpeta activa, incluida la copia local cuando no hay conexión.
+- Leer correo en HTML saneado o texto plano. Cambia la carga automática de imágenes externas en **Configuración** o cárgalas manualmente por mensaje. Google puede mostrar fotos de remitentes que estén disponibles en tus contactos y cuya consulta hayas autorizado.
+- Redactar mensajes de texto plano y consultar el resultado del envío. Un intento interrumpido se recupera a partir de su registro local. Cuando la aceptación SMTP es incierta, Evermail evita repetir el envío automáticamente.
 
-## Estado actual
+Borradores permite consultar el contenido guardado por el proveedor. La edición de borradores remotos, los adjuntos y Calendario quedan para futuras versiones.
 
-El esquema 5 y los flujos de almacenamiento y navegación están descritos en el [manual técnico](docs/manual/es.md). El límite de instalación y datos es de 2.000.000.000 bytes.
+## Correo descargado y límite de 2 GB
 
-**Integración de interfaz y backend implementada; Google confirmado por el usuario,
-Microsoft personal con fallos de IMAP/SMTP aún pendientes.**
+Cerrar la ventana o reiniciar Evermail conserva el correo descargado, los encabezados, los cursores y las marcas locales de visto. Así puedes volver a leer los cuerpos que sigan en caché aunque el proveedor esté temporalmente inaccesible. **Cerrar sesión** elimina los datos locales y la clave de esa cuenta. Ambas acciones conservan los mensajes originales en Gmail u Outlook.
 
-| Área | Estado real |
-|---|---|
-| Java 21, Gradle y dependencias | Configurados; compilación y empaquetado comprobados con Java 21. |
-| Pantalla de acceso | FXML adaptable con botones conectados a Google/Microsoft y cancelación de autorización. |
-| Controladores, navegación y pantalla de carga | Arranque, restauración, recuperación y navegación conectados mediante MailWindow y MailPresenter. |
-| OAuth2 y sesiones IMAP/SMTP | Google confirmado por el usuario. Microsoft renueva OAuth pero rechaza IMAP y SMTP. |
-| SQLite, DAO y repositorios | Migraciones y transacciones con pruebas. El esquema 5 conserva los cuerpos cifrados y separa identidades y cursores por carpeta. |
-| Sincronización y lectura | Bandeja con caché y lector HTML/texto seguro conectados; Google confirmado por el usuario. |
-| Cargar más | Paginación en bloques de 50; funcionamiento confirmado por el usuario. |
-| Composición y envío | Formulario conectado; estados de aceptación, guardado e incertidumbre diferenciados. |
-| Pruebas automatizadas | Suite JUnit de backend, integración JavaFX, OAuth, persistencia y lectores disponible en src/test. |
-| Objetivos de rendimiento | Presupuestos implementados; lectura probada localmente. Pendiente medición de los flujos completos con cuentas reales. |
+El presupuesto de **2.000.000.000 bytes** incluye el programa instalado, Java, las dependencias, los datos locales y el espacio de operación. Entrada, Enviados y Borradores comparten un tope de 100 cuerpos regenerables. Cuando hace falta espacio, Evermail retira primero las fotos prescindibles y luego cuerpos que puede volver a descargar, conservando sus encabezados. Los enviados locales y los registros de envío están protegidos. Si el espacio disponible impide continuar de forma segura, Evermail lo indica.
 
-Actualización del 11 de octubre de 2026: el usuario confirmó el funcionamiento de
-Google, la restauración de sesión al reabrir y «Cargar más». Microsoft personal
-sigue en diagnóstico por rechazo del acceso IMAP y de la autorización SMTP.
-Los objetivos de velocidad se posponen por decisión del usuario para el MVP de
-uso personal; no se consideran cumplidos ni garantizados. El instalador y el
-ejecutable nativo quedan aplazados a petición del usuario.
-Consulta el [estado de aceptación y las pruebas de errores](docs/pruebas/aceptacion-mvp.md)
-para distinguir la evidencia vigente de las referencias históricas de este README.
+La instalación se guarda por defecto en `%LOCALAPPDATA%\Programs\Evermail`. La base de datos del perfil está en `%APPDATA%\Evermail\evermail.db`. Evermail cifra los cuerpos, tokens, fotos, asuntos y otros datos privados con AES-256-GCM. Guarda las claves por cuenta en el Administrador de credenciales de Windows. SQLite conserva legibles la identidad de cuenta y metadatos operativos como carpetas, UID, fechas y estados. El acceso al correo usa TLS y la autorización emplea OAuth 2.0 con PKCE y validación OIDC. [Modelo de datos](docs/datos/diagramas/er-diagram.md) · [Lectura y caché](docs/arquitectura/lectura-y-cache.md) · [Seguridad de OAuth](docs/desarrollo/configuracion-oauth.md)
 
-## Ejecutar el prototipo
+## Desarrollar desde el código fuente
 
-El objetivo soportado es **Java 21**. Utiliza JDK 21 tanto para ejecutar Gradle como para compilar; la toolchain declarada no fija por sí sola el JDK que inicia Gradle. En la revisión, la construcción con Java 24 falló antes de compilar.
+Configura `JAVA_HOME` con un JDK 21. Para usar cuentas reales desde Gradle, completa tu `.env` en la raíz del repositorio según `.env.example`. La primera ejecución de Gradle puede descargar sus dependencias. El código fuente y la aplicación instalada comparten la base de datos del perfil de Windows y la política de persistencia. Cierra una instancia antes de abrir la otra. [Plantilla de configuración](.env.example)
 
-En Windows, con JAVA_HOME apuntando a tu instalación de JDK 21:
-
-~~~powershell
+```powershell
 .\gradlew.bat --version
-.\gradlew.bat test assemble
+.\gradlew.bat check assemble
 .\gradlew.bat run
-~~~
+```
 
-La primera ejecución puede descargar Gradle y dependencias. `run` inicia el backend y restaura la sesión o muestra acceso. `test` ejecuta la suite automatizada; una compilación correcta no valida por sí sola los flujos completos con proveedores reales. `run --args="--preview=main"` abre solo la previsualización con datos ficticios, sin servicios.
+`check` ejecuta JUnit y verifica el arranque modular de las dependencias. Si quieres explorar la interfaz con datos ficticios, ejecuta `.\gradlew.bat run --args="--preview=main"`. Para generar la referencia Java bilingüe, ejecuta `.\gradlew.bat javadoc` y abre `build/docs/javadoc/index.html`.
 
-Copia `.env.example` como `.env` y completa los valores del proveedor que vayas a utilizar: `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, o `MICROSOFT_CLIENT_ID`. Microsoft usa un cliente público sin secreto y un retorno local configurable mediante `MICROSOFT_REDIRECT_PORT` (53682 por defecto). Sigue la [guía de configuración OAuth](docs/desarrollo/configuracion-oauth.md). No publiques credenciales ni archivos `.env`.
+### Generar el instalador
 
-La ruta de datos actual es %APPDATA%\Evermail\evermail.db. El prototipo está orientado a Windows; otras plataformas no están verificadas. No se deben borrar bases existentes para sustituir las migraciones pendientes.
+Desde Windows, usa un JDK 21 x64 con `jlink` y `jpackage`, como Eclipse Temurin. El JDK debe venir sin JavaFX incorporado, porque Gradle aporta los módulos de JavaFX del proyecto. Usa también el compilador `ISCC.exe` de Inno Setup 6. Si está en `PATH`, puedes omitir `-Compiler`. [Inno Setup](https://jrsoftware.org/inno-setup/downloads) · [Guía de jpackage](https://docs.oracle.com/en/java/javase/21/jpackage/basic-packaging.html)
 
-## Arquitectura
+```powershell
+.\installer\windows\build.ps1 -Compiler 'C:\ruta\a\ISCC.exe' -PublicOAuthFile .\.env
+```
 
-La dirección principal de llamadas es:
+El script genera `instaladores/Evermail-1.0.1-windows-x64.exe` a partir de la versión de Gradle. `-PublicOAuthFile` toma solo los identificadores públicos y los puertos locales del archivo indicado. Puedes añadir `-Offline` cuando la caché de Gradle ya tenga las dependencias. El ejecutable se puede compartir por separado para instalar Evermail en otro equipo.
 
-ui → presentation → application → service → repository → dao
+## Documentación
 
-- **ui / presentation / navigation:** FXML, renderizado, acciones de usuario, estados y rutas.
-- **application:** coordina sesión, cancelación y trabajo fuera del hilo visual.
-- **controller / facade:** componentes anteriores reutilizables y fachadas Task; la interfaz principal utiliza el coordinador.
-- **service:** lógica síncrona de autenticación y correo, sin dependencias de JavaFX.
-- **repository:** combina DAO y coordina el cifrado de campos.
-- **dao:** acceso SQL; utiliza SqliteConnectionProvider, ubicado actualmente en repository.
-- **model, config, util, exception:** modelos, configuración, utilidades y errores compartidos.
+- [Manual en español](docs/manual/es.md) y [English handbook](docs/manual/en.md).
+- [Arquitectura y diagramas](docs/arquitectura/README.md). JavaFX y el presentador conectan con las capas de coordinación, servicios y repositorios de SQLite.
+- [Flujos de la aplicación](docs/desarrollo/flujos-evermail.md), [aceptación inicial del MVP](docs/pruebas/aceptacion-mvp.md) y [tecnologías](docs/manual/tecnologias.md).
+- [Índice de documentación](docs/README.md).
 
-Esta dirección describe responsabilidades, no una prohibición absoluta de dependencias entre paquetes: existen colaboraciones entre servicios y el proveedor de conexión es infraestructura compartida.
-
-## Tecnologías
-
-Java 21 · JavaFX 21.0.13 · Gradle Wrapper 8.13 · Jakarta Mail / Eclipse Angus · SQLite JDBC · dotenv-java · Gson · java-keyring · Lombok · JUnit Jupiter.
-
-## Documentación técnica
-
-El [índice de documentación](docs/README.md) organiza los requisitos, el diseño, las pruebas y las notas técnicas. Consulta la [guía de arquitectura](docs/arquitectura/README.md) para recorrer las capas y la [referencia de herramientas y versiones](docs/manual/tecnologias.md) para reproducir el entorno.
-
-- [Modelo de datos ER](docs/datos/diagramas/er-diagram.md)
-- [Modelos Java](docs/arquitectura/diagramas/uml-model.md)
-- [DAO y conexión](docs/arquitectura/diagramas/uml-dao.md)
-- [Repositorios](docs/arquitectura/diagramas/uml-repositories.md)
-- [Servicios](docs/arquitectura/diagramas/uml-service.md)
-- [Fachadas](docs/arquitectura/diagramas/uml-facade.md)
-- [Arranque y lector independiente](docs/arquitectura/diagramas/uml-controllers.md)
-- [Configuración](docs/arquitectura/diagramas/uml-config.md)
-- [Utilidades](docs/arquitectura/diagramas/uml-util.md)
-- [Excepciones](docs/arquitectura/diagramas/uml-exception.md)
-
-## Autor y licencia
-
-**Juan Pablo Rodríguez Hurtado** — Ingeniería en Sistemas Computacionales.
-
-Distribuido bajo la [licencia MIT](LICENSE).
+**Juan Pablo Rodríguez Hurtado** · [Licencia MIT](LICENSE)

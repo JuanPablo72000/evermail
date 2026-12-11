@@ -19,10 +19,8 @@ public final class ApplicationCoordinator {
 
     private final BackendFactory factory;
     private final ExecutorService worker;
-    private final ExecutorService presentationWorker = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().daemon().name("evermail-presentation").factory());
-    private final ExecutorService avatarWorker = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().daemon().name("evermail-avatars").factory());
+    private final ExecutorService presentationWorker = serialWorker("evermail-presentation");
+    private final ExecutorService avatarWorker = serialWorker("evermail-avatars");
     private final LinkedHashSet<UUID> prefetch = new LinkedHashSet<>();
     private UUID reading;
     private final int capacity;
@@ -38,11 +36,13 @@ public final class ApplicationCoordinator {
         this.factory = Objects.requireNonNull(factory);
         if (capacity < 1) throw new IllegalArgumentException("A positive capacity is required");
         this.capacity = capacity;
-        worker = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "evermail-backend");
-            thread.setDaemon(true);
-            return thread;
-        });
+        worker = serialWorker("evermail-backend");
+    }
+
+    private static ExecutorService serialWorker(String name) {
+        // Pending jobs are bounded by capacity. A zero core size lets idle threads exit.
+        return new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), Thread.ofPlatform().daemon().name(name).factory());
     }
 
     public SessionSnapshot session() { return session; }

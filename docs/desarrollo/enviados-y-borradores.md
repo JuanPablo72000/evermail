@@ -18,13 +18,17 @@ Actualizar vuelve a consultar los encabezados del proveedor. En Borradores se in
 
 Enviados muestra la carpeta del proveedor. Los registros de envío creados por Evermail se conservan por separado; no se insertan como duplicados en esta lista ni se presupone que SMTP cree una copia en la carpeta del proveedor.
 
+## Búsqueda en la carpeta activa
+
+Para buscar, escribe un asunto, nombre o dirección en la carpeta activa y pulsa **Intro** o la lupa. Evermail muestra hasta 50 coincidencias recientes de la carpeta del proveedor. Si la consulta remota falla por conexión o tiempo de espera, se buscan coincidencias en los encabezados guardados. Borra el texto o pulsa **Esc** en el buscador para volver a la lista anterior con sus páginas ya cargadas.
+
 ## Caché, aislamiento y cierre
 
 Los identificadores y cursores incluyen cuenta, tipo de carpeta, nombre remoto, UIDVALIDITY y UID. Un cambio de generación o de carpeta remota invalida únicamente su caché. Al cambiar de vista se cancelan las solicitudes visuales anteriores, se descartan sus resultados tardíos y se vacía la cola pendiente de precarga. Una descarga que ya está activa puede tardar en terminar antes de atender la siguiente consulta.
 
 El esquema local 5 separa los estados de las carpetas y conserva el cifrado de asuntos, remitentes, destinatarios y cuerpos. La migración mantiene las identidades, claves, registros de envío, estados y contenido cifrado existente dentro de una transacción. Los nombres de carpeta forman parte de los metadatos operativos visibles.
 
-Se conserva la limpieza de Entrada al iniciar y cerrar la aplicación; también se limpia la nueva caché de Borradores. Los enviados y sus estados se conservan. Los cuerpos descargados del proveedor de las tres carpetas comparten el límite de 100 cuerpos y el presupuesto total de 2.000.000.000 bytes: se puede retirar contenido remoto regenerable manteniendo sus encabezados. Los enviados guardados por Evermail y los envíos pendientes nunca se usan como víctimas de esa limpieza. Ninguna de estas operaciones elimina mensajes del proveedor.
+Cerrar y reabrir Evermail conserva los encabezados, cuerpos descargados, cursores y vistos. Las tres carpetas comparten el límite de 100 cuerpos regenerables y el presupuesto total de 2.000.000.000 bytes. La limpieza regulada por esos límites puede retirar cuerpos regenerables y conservar sus encabezados. Evermail protege los enviados locales y los envíos pendientes. Los mensajes originales se conservan en el proveedor.
 
 No hay variables de configuración nuevas ni cambios necesarios en `.env`. No se ha generado un instalador ni un ejecutable distribuible.
 

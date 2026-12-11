@@ -4,7 +4,6 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.effect.GaussianBlur;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -13,8 +12,7 @@ import javafx.scene.shape.Rectangle;
 
 /** Native frosted backdrop. The controls remain sharp above the blurred background. */
 public final class LoginCard extends VBox {
-    private final ImageView backdrop = new ImageView(new Image(LoginCard.class.getResource(
-            "/com/juanpablo/evermail/images/figma/loginDesign-imgLowPolyGridHaikei1.png").toExternalForm()));
+    private final ImageView backdrop = new ImageView();
     private final Rectangle tint = new Rectangle();
     private final Rectangle clip = new Rectangle();
     private final Pane glass = new Pane(backdrop, tint);
@@ -33,6 +31,9 @@ public final class LoginCard extends VBox {
         Node ancestor = getParent();
         while (ancestor != null && !(ancestor instanceof ScrollPane)) ancestor = ancestor.getParent();
         if (!(ancestor instanceof ScrollPane viewport)) return;
+        var background = viewport.getBackground();
+        backdrop.setImage(background == null || background.getImages().isEmpty()
+                ? null : background.getImages().getFirst().getImage());
         Bounds frame = viewport.localToScene(viewport.getLayoutBounds());
         Bounds card = localToScene(getLayoutBounds());
         double factor = Math.max(frame.getWidth() / 960, frame.getHeight() / 540);

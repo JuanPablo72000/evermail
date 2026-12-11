@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.juanpablo.evermail"
-version = "1.0.0"
+version = "1.0.1"
 
 repositories {
     mavenCentral()
@@ -133,7 +133,7 @@ tasks.check { dependsOn("verifyMailRuntime") }
 
 tasks.register<JavaExec>("measureUiMemory") {
     group = "verification"
-    description = "Measures UI heap with a simulated session and compares bounded asset decoding; no accounts or network."
+    description = "Measures heap and Windows process memory with a simulated session and synthetic mail."
     dependsOn(tasks.testClasses)
     classpath = files()
     mainModule.set("com.juanpablo.evermail")

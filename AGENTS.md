@@ -4,6 +4,24 @@
 - Documentar las variables nuevas y los cambios de configuración necesarios únicamente en `.env.example`, e indicar al usuario qué debe completar en su `.env`.
 - No crear, sobrescribir ni revertir el `.env` como parte de tareas de implementación, pruebas o configuración sin una autorización explícita posterior del usuario.
 
+# Búsqueda y configuración cifrada — 10 de diciembre de 2026
+
+- El usuario autorizó cambios de código y pruebas para la búsqueda de correo, la barra superior y la carga de imágenes. En esta tarea no generar el instalador ni actualizar la aplicación instalada.
+- El aprovisionamiento guarda una copia completa del `.env` en `provider-settings.dat`, protegida con DPAPI, y lee en memoria los parámetros que usa Evermail. Conservar la lectura del formato 1.0.1. El instalador solo distribuye ajustes públicos. La clave del proxy se envía exclusivamente al endpoint HTTPS configurado. Una prueba autorizada a Azure devolvió HTTP 403.
+- La búsqueda consulta de forma acotada la carpeta seleccionada, con respaldo en los encabezados cifrados si falla la conexión. Sus resultados dispersos no cambian el cursor ni la cobertura de paginación. Preservar la consulta READ_ONLY, el presupuesto, el editor local y la cancelación al cambiar de carpeta o cuenta.
+
+# Configuración de la instalación 1.0.1
+
+- El usuario pide que la aplicación instalada no exija crear un `.env`. El instalador distribuye únicamente identificadores públicos y puertos OAuth. Guardar los parámetros privados de Google y del proxy cifrados mediante DPAPI para el usuario de Windows. Importar, sin alterarlo, un `.env` existente solo para aprovisionar localmente. Esta decisión reemplaza la preparación manual del `.env` instalado de 1.0.0. El `.env` del repositorio sigue siendo del usuario.
+- Actualizar la instalación existente conservando datos. El borrado opcional al desinstalar también retira `provider-settings.dat`. El instalador compartible requiere aprovisionamiento de Google en equipos nuevos mientras no se autorice una configuración pública de escritorio o exista un servicio de autenticación que custodie el secreto.
+
+# Instalador de Windows y persistencia — 9 de diciembre de 2026
+
+- El usuario autorizó generar el instalador `.exe` de Evermail y guardarlo en `instaladores/` dentro del proyecto. El paquete por usuario incluye el runtime Java 21 y las dependencias. Mantener la instalación separada de `%APPDATA%\Evermail`.
+- Esta versión conserva Entrada, Enviados, Borradores, cursores, vistos y fotos al cerrar o reiniciar. El código fuente usa la misma base y política para que una ejecución de Gradle no borre los datos de la instalación. La limpieza de sesión documentada en notas antiguas queda sustituida. Cerrar sesión sigue eliminando los datos locales de la cuenta.
+- Mantener el presupuesto total de 2.000.000.000 bytes y el límite compartido de 100 cuerpos regenerables. Enviados locales y registros de envío siguen protegidos. Desinstalar ofrece conservar los datos por defecto o eliminar explícitamente los archivos administrados y las claves del perfil. La actualización conserva datos y claves.
+- La aplicación instalada busca su configuración en `%APPDATA%\Evermail\.env`; desde Gradle se usa el `.env` del proyecto. Distribuir solo `.env.example`. Ni construcción, instalación ni pruebas deben crear o tocar el `.env` original del repositorio.
+
 
 # Actualización del 16 de noviembre de 2026: Enviados y Borradores
 

@@ -98,7 +98,7 @@ flowchart TD
 | Suceso | Efecto local |
 |---|---|
 | Presión de espacio | El límite de 2.000.000.000 bytes abarca instalación, runtime y datos. Las tres carpetas comparten un máximo de 100 cuerpos remotos. Primero se retiran fotos, después cuerpos regenerables. Se conservan encabezados y se protegen el seleccionado, las reservas activas y los envíos locales. |
-| Cerrar y volver a abrir la ventana | La limpieza al cierre y al siguiente arranque retira Entrada, Borradores, sus cursores y vistos y las fotos de sesión. Se conservan cuenta, claves, Enviados y outbox. |
+| Cerrar y volver a abrir la ventana | Evermail conserva la cuenta, sus claves, el correo descargado, los cursores, los vistos locales, las fotos y los registros de envío. Los cuerpos regenerables siguen sujetos a los límites de caché. |
 | Cerrar sesión | Se retiran los datos locales y las claves de esa cuenta, incluidos sus enviados locales. Los originales del proveedor permanecen en el buzón. |
 
 ## Verificación y diagnóstico

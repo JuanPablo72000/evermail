@@ -90,8 +90,42 @@ class MailWindowTest {
         });
     }
 
+    @Test void navigationRecreatesDetachedViewsAndRestoresInboxState() throws Exception {
+        ready();
+        TextInputControl oldDraft = fx(() -> {
+            button("ccButton").fire();
+            field("ccField").setText("copy@example.com");
+            field("messageField").setText("Draft in progress");
+            field("searchField").setText("unsubmitted search");
+            TextInputControl draft = field("messageField");
+            ListView<?> list = (ListView<?>)node("mailList");
+            list.getSelectionModel().selectFirst();
+            list.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            assertNull(draft.getScene());
+            assertEquals("", draft.getText());
+            return draft;
+        });
+        Node oldReader = fx(() -> {
+            Node reader = node("bodyHost");
+            button("backButton").fire();
+            assertNull(reader.getScene());
+            assertNotSame(oldDraft, field("messageField"));
+            assertEquals("Draft in progress", field("messageField").getText());
+            assertEquals("copy@example.com", field("ccField").getText());
+            assertTrue(field("ccField").isVisible());
+            assertEquals("unsubmitted search", field("searchField").getText());
+            ListView<?> list = (ListView<?>)node("mailList");
+            assertEquals(mail, list.getSelectionModel().getSelectedItem());
+            list.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return reader;
+        });
+        fx(() -> { assertNotSame(oldReader, node("bodyHost")); return null; });
+    }
+
     @Test void sentAndDraftFoldersReuseInboxLayoutAndKeepReaderBackInTheSelectedFolder() throws Exception {
         ready();
+        var searchBounds = fx(() -> node("searchBox").localToScene(node("searchBox").getLayoutBounds()));
+        var refreshBounds = fx(() -> button("refreshButton").localToScene(button("refreshButton").getLayoutBounds()));
         for (MailFolder folder : List.of(MailFolder.SENT, MailFolder.DRAFTS)) {
             MailHeader item = mail.withDirection(folder.direction()).withRemoteId(new RemoteMailId(folder, folder.name(), 1, 1));
             fx(() -> {
@@ -104,6 +138,17 @@ class MailWindowTest {
             });
             fx(() -> {
                 assertFalse(button("refreshButton").isDisabled());
+                assertEquals(searchBounds, node("searchBox").localToScene(node("searchBox").getLayoutBounds()));
+                assertEquals(refreshBounds, button("refreshButton").localToScene(button("refreshButton").getLayoutBounds()));
+                assertEquals(searchBounds.getHeight(), refreshBounds.getHeight());
+                var title = (Label) node("folderTitle");
+                var heading = (InboxHeading) title.getParent();
+                var controls = heading.getChildren().getLast();
+                var expectedCenter = (heading.getInsets().getLeft() + controls.getBoundsInParent().getMinX()
+                        - heading.getHgap()) / 2;
+                assertEquals(javafx.geometry.Pos.CENTER, title.getAlignment());
+                assertEquals(expectedCenter, title.getBoundsInParent().getCenterX(), 1);
+                assertEquals(searchBounds.getCenterY(), title.localToScene(title.getLayoutBounds()).getCenterY(), 1);
                 assertTrue(button("loadMoreButton").isDisabled());
                 assertEquals(List.of(item), ((ListView<?>)node("mailList")).getItems());
                 FxmlViewsTest.save(window.root().snapshot(null, null), "runtime-" + folder.name().toLowerCase(Locale.ROOT) + ".png");
@@ -121,6 +166,39 @@ class MailWindowTest {
                 return null;
             });
         }
+    }
+
+    @Test void searchUsesTheCurrentFolderAndClearingItRestoresTheList() throws Exception {
+        ready();
+        MailHeader sent = mail.withDirection(MailDirection.SENT).withRemoteId(new RemoteMailId(MailFolder.SENT, "Sent", 1, 1));
+        fx(() -> {
+            button("sentButton").fire();
+            backend.inbox.complete(new InboxPage(List.of(sent), null, false, false, false));
+            return null;
+        });
+        fx(() -> {
+            TextField search = (TextField) field("searchField");
+            search.setText("sender@example.com");
+            search.fireEvent(new javafx.event.ActionEvent());
+            assertEquals(MailFolder.SENT, backend.searchFolder);
+            assertEquals("sender@example.com", backend.query);
+            assertFalse(button("loadMoreButton").isVisible());
+            backend.search.complete(new MailSearchResult(List.of(), false, false));
+            return null;
+        });
+        fx(() -> {
+            assertTrue(((ListView<?>) node("mailList")).getItems().isEmpty());
+            button("searchButton").fire();
+            var late = backend.search;
+            field("searchField").clear();
+            late.complete(new MailSearchResult(List.of(), false, false));
+            return null;
+        });
+        fx(() -> {
+            assertEquals(List.of(sent), ((ListView<?>) node("mailList")).getItems());
+            assertTrue(button("loadMoreButton").isVisible());
+            return null;
+        });
     }
 
     private Stage settingsDialog() {
@@ -232,6 +310,49 @@ class MailWindowTest {
             assertFalse(node("operationBanner").isVisible());
             assertEquals(1, ((ListView<?>) node("mailList")).getItems().size());
             assertNull(backend.logout);
+            return null;
+        });
+    }
+
+    @Test void inboxBrandRendersAsBoundedThumbnailAndClearsOnCellReuse() throws Exception {
+        fx(() -> {
+            var logo = new BimiLogo("row-logo", 10, 10, 20,
+                    List.of(new BimiLogo.Path("M10 10 L30 10 L30 30 L10 30 Z", "#8541ba", false)));
+            var cell = new MailCell(email -> null, email -> {}, id -> id.equals(mail.getId()) ? logo : null, id -> {});
+            cell.updateItem(mail, false);
+            Label avatar = (Label)cell.getGraphic().lookup("#avatar");
+            var icon = assertInstanceOf(javafx.scene.image.ImageView.class, avatar.getGraphic()).getImage();
+            assertEquals(96.0, icon.getWidth());
+            assertEquals(javafx.scene.paint.Color.web("#8541ba"), icon.getPixelReader().getColor(48, 48));
+            cell.updateItem(mail.withId(UUID.randomUUID()), false);
+            assertNull(avatar.getGraphic());
+            assertEquals("S", avatar.getText());
+            return null;
+        });
+    }
+
+    @Test void visibleInboxLoadsBrandWithoutOpeningTheMessage() throws Exception {
+        backend.enableBimi = true;
+        fx(() -> {
+            backend.session = new SessionSnapshot(SessionSnapshot.Phase.READY, account, backend.session.version());
+            backend.startup.complete(new StartupResult(account, StartupStatus.READY));
+            return null;
+        });
+        fx(() -> { backend.inbox.complete(new InboxPage(List.of(mail), null, false, false, false)); return null; });
+        fx(() -> { backend.inbox.complete(new InboxPage(List.of(mail), null, false, false, false)); return null; });
+        fx(() -> { node("mailList"); return null; });
+        fx(() -> {
+            assertEquals(List.of(mail.getId()), backend.bimiMails);
+            assertNull(backend.header);
+            assertNull(backend.content);
+            backend.bimi.complete(Map.of(mail.getId(), new BimiLogo("visible-brand", 0, 0, 16,
+                    List.of(new BimiLogo.Path("M0 0 L16 0 L16 16 L0 16 Z", "#8541ba", false)))));
+            return null;
+        });
+        fx(() -> {
+            var avatars = node("mailList").lookupAll("#avatar");
+            assertTrue(avatars.stream().map(Label.class::cast).anyMatch(
+                    label -> label.getTooltip() != null && label.getTooltip().getText().contains("BIMI")));
             return null;
         });
     }
@@ -465,14 +586,30 @@ class MailWindowTest {
     }
     private static final class FakeBackend implements PresentationBackend {
         MailFolder folder;
+        MailFolder searchFolder;
+        String query;
+        Pending<MailSearchResult> search;
+        public OperationHandle<MailSearchResult> search(MailFolder folder, String term) {
+            searchFolder = folder; query = term;
+            return search = new Pending<>(session.version());
+        }
         public OperationHandle<InboxPage> mailbox(MailFolder value, InboxAction action, InboxCursor cursor) {
             folder = value; return inbox(action, cursor);
         }
         boolean enableAvatars;
+        boolean enableBimi;
+        List<UUID> bimiMails;
+        Pending<Map<UUID, SenderLogo>> bimi;
         Pending<AvatarPhoto> avatar;
         public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {
             if (!enableAvatars) return Optional.empty();
             avatar = new Pending<>(session.version()); return Optional.of(avatar);
+        }
+        public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds) {
+            if (!enableBimi) return Optional.empty();
+            bimiMails = mailIds;
+            bimi = new Pending<>(session.version());
+            return Optional.of(bimi);
         }
         SessionSnapshot session = new SessionSnapshot(SessionSnapshot.Phase.NEW,null,0);
         Pending<StartupResult> startup; Pending<Account> login; Pending<Void> logout;

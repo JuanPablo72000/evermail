@@ -63,7 +63,10 @@ public final class ComposeController {
         GridPane.setRowIndex(subjectLabel, row); GridPane.setRowIndex(subjectField, row);
     }
 
-    void reset() { ccExpanded.set(false); bccExpanded.set(false); }
+    boolean ccExpanded() { return ccExpanded.get(); }
+    boolean bccExpanded() { return bccExpanded.get(); }
+    void expand(boolean cc, boolean bcc) { ccExpanded.set(cc); bccExpanded.set(bcc); }
+    void reset() { expand(false, false); }
 
     static ComposeController of(Node compose) {
         return (ComposeController)compose.getProperties().get(ComposeController.class);

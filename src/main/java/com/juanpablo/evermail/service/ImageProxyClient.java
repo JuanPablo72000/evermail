@@ -13,6 +13,8 @@ import java.util.concurrent.*;
 
 /** Only the configured proxy receives requests or the function key. Never follows redirects. */
 public final class ImageProxyClient {
+    record Download(String data, boolean denied) { }
+    static final Download UNAVAILABLE = new Download(null, false);
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
     private final URI endpoint;
@@ -35,27 +37,41 @@ public final class ImageProxyClient {
     public boolean configured() { return endpoint != null && !key.isBlank(); }
 
     public String download(String url, Deadline deadline) {
-        if (!configured() || !HtmlMail.safeImageUrl(url)) return null;
+        return fetch(url, deadline).data();
+    }
+
+    CompletableFuture<HttpResponse<byte[]>> requestBimi(String domain, long millis) {
+        HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(millis))
+                .header("x-functions-key", key).header("Content-Type", "application/json")
+                .header("Accept", "application/vnd.evermail.bimi+svg")
+                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("bimiDomain", domain)))).build();
+        return HTTP.sendAsync(request, info -> new LimitedBody(32 * 1024));
+    }
+
+    Download fetch(String url, Deadline deadline) {
+        if (!configured() || !HtmlMail.safeImageUrl(url)) return UNAVAILABLE;
         CompletableFuture<HttpResponse<byte[]>> pending = null;
         try {
             long millis = Math.min(9000, deadline.remainingMillis() - 500L);
-            if (millis <= 0) return null;
+            if (millis <= 0) return UNAVAILABLE;
             HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(millis))
                     .header("x-functions-key", key).header("Content-Type", "application/json")
                     .header("Accept", "image/png,image/jpeg,image/gif")
                     .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("url", url)))).build();
-            pending = HTTP.sendAsync(request, info -> new LimitedBody());
+            pending = HTTP.sendAsync(request, info -> new LimitedBody(AppConstants.MAX_INLINE_IMAGE_BYTES));
             HttpResponse<byte[]> response = pending.get(millis, TimeUnit.MILLISECONDS);
-            if (response.statusCode() != 200) return null;
+            int status = response.statusCode();
+            if (status == 401 || status == 403) return new Download(null, true);
+            if (status != 200) return UNAVAILABLE;
             String type = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
-            if (!Set.of("image/png", "image/jpeg", "image/gif").contains(type)) return null;
-            return InlineImages.dataUri(response.body());
+            if (!Set.of("image/png", "image/jpeg", "image/gif").contains(type)) return UNAVAILABLE;
+            return new Download(InlineImages.dataUri(response.body()), false);
         } catch (InterruptedException cancelled) {
             Thread.currentThread().interrupt();
-            return null;
+            return UNAVAILABLE;
         } catch (Exception unavailable) {
             // Do not log the URL, key, request, or response body.
-            return null;
+            return UNAVAILABLE;
         } finally {
             if (pending != null && !pending.isDone()) pending.cancel(true);
         }
@@ -65,11 +81,13 @@ public final class ImageProxyClient {
         private final HttpResponse.BodySubscriber<byte[]> delegate = HttpResponse.BodySubscribers.ofByteArray();
         private Flow.Subscription subscription;
         private long bytes;
+        private final int limit;
+        LimitedBody(int limit) { this.limit = limit; }
         public CompletionStage<byte[]> getBody() { return delegate.getBody(); }
         public void onSubscribe(Flow.Subscription value) { subscription = value; delegate.onSubscribe(value); }
         public void onNext(List<ByteBuffer> buffers) {
             for (ByteBuffer buffer : buffers) bytes += buffer.remaining();
-            if (bytes > AppConstants.MAX_INLINE_IMAGE_BYTES) {
+            if (bytes > limit) {
                 subscription.cancel();
                 delegate.onError(new IOException("Image exceeds limit"));
             } else delegate.onNext(buffers);

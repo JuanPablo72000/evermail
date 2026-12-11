@@ -1,6 +1,6 @@
 # Flujos actuales de Evermail
 
-Revisión del 22 de noviembre de 2026 frente al código de Evermail 1.0.0. Estos diagramas describen el recorrido normal iniciado por `App`, no los modos de demostración ni propuestas para versiones futuras.
+Estos diagramas describen el recorrido normal iniciado por `App` en Evermail 1.0.0.
 
 Las flechas continuas muestran pasos o decisiones; las discontinuas indican trabajo de fondo. Los errores se simplifican por categoría. Una operación terminada se publica en JavaFX solo si sigue correspondiendo a la sesión y solicitud vigentes.
 
@@ -12,22 +12,20 @@ flowchart TD
     carga --> preparar[Crear backend y preparar SQLite]
     preparar --> recuperar[Recuperar cuentas, importar legado, migrar metadatos y recuperar envíos]
     recuperar --> restaurar[Buscar cuenta y claves guardadas]
-    restaurar --> limpiar[Limpiar Entrada, Borradores, sus cursores y las fotos de sesión]
-    limpiar --> estado{Resultado del arranque}
+    restaurar --> estado{Resultado del arranque}
     estado -->|Sin cuenta| login[Pantalla de login]
     estado -->|Cuenta activa| bandeja[Bandeja y actualización automática]
     estado -->|Requiere autorización| local[Bandeja local y aviso para autorizar]
     preparar -->|Error| fallo[Pantalla de recuperación]
     recuperar -->|Error| fallo
     restaurar -->|Error| fallo
-    limpiar -->|Error| fallo
     fallo --> reintentar[Reintentar arranque]
     reintentar --> carga
 ```
 
 La restauración de una cuenta activa es local: no comprueba conexión al proveedor ni renueva el token en ese momento. El primer acceso a IMAP o SMTP comprueba las credenciales y las renueva si hace falta. Por tanto, `READY` no demuestra que Internet o el proveedor estén disponibles.
 
-La limpieza inicial recupera restos de cierres forzados. Conserva cuenta, claves, enviados y registros de envío. Como también elimina la bandeja al arrancar, no existe una bandeja persistente para leer correos de la ejecución anterior sin conexión. Esto cumple la política vigente de caché por sesión.
+Al arrancar se conserva el correo descargado y sus marcas locales. Si el proveedor no responde, la bandeja puede mostrar el correo guardado en la ejecución anterior.
 
 Fuentes: [App](../../src/main/java/com/juanpablo/evermail/App.java), [StartupService](../../src/main/java/com/juanpablo/evermail/service/StartupService.java), [AuthService](../../src/main/java/com/juanpablo/evermail/service/AuthService.java), [BackendAccess](../../src/main/java/com/juanpablo/evermail/application/BackendAccess.java), [NavigationRules](../../src/main/java/com/juanpablo/evermail/navigation/NavigationRules.java).
 
@@ -66,7 +64,7 @@ Fuentes: [MailPresenter](../../src/main/java/com/juanpablo/evermail/presentation
 | Abrir correo | Lector con «Cargando encabezado…» y luego «Cargando contenido…» | Encabezado local y contenido preparado |
 | Imágenes pendientes | Cuerpo legible y «Cargando imágenes…» | Resolución de imágenes por el proxy |
 | Cerrar sesión | Pantalla «Cerrando sesión…» | Cancelación, espera y eliminación de la cuenta local |
-| Cerrar ventana | Pantalla «Cerrando Evermail…» | Finalización de trabajos, limpieza de caché y cierre de recursos |
+| Cerrar ventana | Pantalla «Cerrando Evermail…» | Finalización de trabajos y cierre de recursos con persistencia de la caché |
 | Fallo de arranque | Pantalla de recuperación con Reintentar | Una nueva acción explícita del usuario |
 
 `Loading-Complete.fxml`, que dice «Carga Completa / Correos Descargados», solo está enlazado desde `PreviewData` para `--preview=loaded`. No se muestra en el flujo normal. La barra real no representa un porcentaje de mensajes descargados.
@@ -254,12 +252,9 @@ flowchart TD
     accion{Acción del usuario}
     accion -->|Cerrar ventana| ventana[Limpiar vista y cancelar trabajos]
     ventana --> esperar[Esperar a que terminen los trabajadores]
-    esperar --> cache[Eliminar Entrada, Borradores, vistos y cursores asociados y fotos de sesión]
-    cache --> conservar[Conservar cuenta, claves y enviados]
-    conservar --> recursos[Cerrar SQLite y demás recursos]
+    esperar --> recursos[Cerrar SQLite y demás recursos conservando el correo local]
     recursos --> salir[Salir de Evermail]
     esperar -->|Error| aviso[Avisar y ofrecer Salir]
-    cache -->|Error| aviso
     recursos -->|Error| aviso
     accion -->|Cerrar sesión| confirmar{Confirmación}
     confirmar -->|Cancelar| continuar[Continuar sesión]
@@ -269,7 +264,7 @@ flowchart TD
     borrar -->|Error| recuperacion[Recuperación; no reutilizar cuenta parcial]
 ```
 
-En el cierre de ventana, la limpieza de la caché ocurre dentro del cierre del backend, después de esperar los trabajos y antes de cerrar SQLite. Si falla la limpieza, el backend intenta igualmente cerrar sus recursos y comunica el error.
+Al cerrar la ventana, Evermail espera a que terminen los trabajos y libera SQLite y las conexiones. El correo local queda disponible en la próxima apertura, sujeto al presupuesto de almacenamiento.
 
 Ninguna de las dos acciones elimina originales del proveedor. Cerrar sesión sí elimina los datos locales asociados a esa cuenta, incluidos sus enviados locales. El cierre de ventana no pide confirmar el descarte de un borrador sin enviar; si se desea esa protección, sería un cambio funcional adicional.
 

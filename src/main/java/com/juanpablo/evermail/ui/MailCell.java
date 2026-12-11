@@ -2,6 +2,8 @@ package com.juanpablo.evermail.ui;
 
 import com.juanpablo.evermail.model.MailHeader;
 import com.juanpablo.evermail.model.AvatarPhoto;
+import com.juanpablo.evermail.model.SenderLogo;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.io.IOException;
@@ -14,13 +16,21 @@ import javafx.scene.layout.Region;
 
 /** Reuses the authored row; no decrypted body is fetched just to draw an inbox row. */
 final class MailCell extends ListCell<MailHeader> {
+    private static final DateTimeFormatter MAIL_DATE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
     private final Region row;
     private final Label avatar, sender, subject, preview, date;
     private final Function<String, AvatarPhoto> photos;
     private final Consumer<String> requestPhoto;
+    private final Function<UUID, SenderLogo> logos;
+    private final Consumer<UUID> requestLogo;
     MailCell() { this(email -> null, email -> {}); }
     MailCell(Function<String, AvatarPhoto> photos, Consumer<String> requestPhoto) {
+        this(photos, requestPhoto, id -> null, id -> {});
+    }
+    MailCell(Function<String, AvatarPhoto> photos, Consumer<String> requestPhoto,
+             Function<UUID, SenderLogo> logos, Consumer<UUID> requestLogo) {
         this.photos = photos; this.requestPhoto = requestPhoto;
+        this.logos = logos; this.requestLogo = requestLogo;
         try {
             row = FXMLLoader.load(getClass().getResource("/com/juanpablo/evermail/fxml/Mail-Row.fxml"));
         } catch (IOException e) { throw new UncheckedIOException(e); }
@@ -38,16 +48,22 @@ final class MailCell extends ListCell<MailHeader> {
         super.updateItem(mail, empty); setText(null);
         if (empty || mail == null) {
             AvatarImage.show(avatar, null, null);
-            for (Label label : new Label[]{avatar,sender,subject,preview,date}) label.setText("");
+            sender.setText("");
+            subject.setText("");
+            preview.setText("");
+            date.setText("");
             setGraphic(null); return;
         }
         String name = mail.getSenderName() == null || mail.getSenderName().isBlank() ? mail.getSenderEmail() : mail.getSenderName();
         sender.setText(name);
-        AvatarImage.show(avatar, name, photos.apply(AvatarPhoto.address(mail.getSenderEmail())));
-        requestPhoto.accept(mail.getSenderEmail());
+        if (!AvatarImage.showBrand(avatar, logos.apply(mail.getId()))) {
+            AvatarImage.show(avatar, name, photos.apply(AvatarPhoto.address(mail.getSenderEmail())));
+            requestPhoto.accept(mail.getSenderEmail());
+            requestLogo.accept(mail.getId());
+        }
         subject.setText(mail.getSubject().isBlank() ? "(Sin asunto)" : mail.getSubject());
         preview.setText(mail.isRead() ? "Leído" : "Sin leer");
-        date.setText(mail.getOccurredAt() == null ? "" : DateTimeFormatter.ofPattern("dd/MM HH:mm")
+        date.setText(mail.getOccurredAt() == null ? "" : MAIL_DATE
                 .withZone(ZoneId.systemDefault()).format(mail.getOccurredAt()));
         row.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("read"), mail.isRead());
         setGraphic(row);
