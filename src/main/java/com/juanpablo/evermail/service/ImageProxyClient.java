@@ -11,7 +11,10 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Only the configured proxy receives requests or the function key. Never follows redirects. */
+/**
+ * Sends image and logo requests only to the configured proxy and rejects redirects.
+ * @see ImageProxySessions
+ */
 public final class ImageProxyClient {
     record Download(String data, boolean denied) { }
     static final Download UNAVAILABLE = new Download(null, false);

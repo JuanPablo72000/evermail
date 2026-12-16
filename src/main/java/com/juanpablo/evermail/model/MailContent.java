@@ -5,9 +5,18 @@ import lombok.ToString;
 import java.util.UUID;
 import java.util.List;
 
+/**
+ * Carries the readable body, its recipients and the list of downloadable parts.
+ * <p>Attachment descriptors contain no file bytes. The reader can display the body before remote images arrive.
+ * @see MailAttachment
+ */
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class MailContent {
+    /**
+     * Describes which parts of the cached representation are available.
+     * <p>Text-only copies allow manual recovery of formatting. Missing resources or attachment metadata can trigger a refresh.
+     */
     public enum Coverage { COMPLETE, TEXT_ONLY, MISSING_ATTACHMENTS, MISSING_RESOURCES }
 
     UUID mailId;

@@ -22,7 +22,12 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.WRITE;
 
-/** Coordinates Windows setup with the process that owns the local mail data. */
+/**
+ * Coordinates installation and optional removal of local Evermail data on Windows.
+ * <p>Updates and the default uninstall preserve the profile. In Windows Settings, choose Installed apps, Evermail, then Uninstall to request removal of local data.
+ * <p>Explicit removal checks the data lock before deleting managed database files, settings, temporary files and account keys. It leaves downloaded attachments, unrelated files and provider mail untouched.
+ * @see com.juanpablo.evermail.config.InstalledConfiguration
+ */
 public final class WindowsInstallation {
     // Inno Setup checks this name before installing or uninstalling.
     private static final String APP_MUTEX = "Evermail.MailData.1c2d5207";

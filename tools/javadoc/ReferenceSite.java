@@ -118,6 +118,8 @@ class ReferenceSite {
     private String translate(String text) {
         String exact = spanish.get(text);
         if (exact != null) return exact;
+        // The JDK doclet prefixes parameter and exception descriptions with a dash.
+        if (text.startsWith("- ")) return "- " + translate(text.substring(2));
         if (text.endsWith(" |")) return translate(text.substring(0, text.length() - 2)) + " |";
         for (var entry : prefixes.entrySet()) {
             if (text.startsWith(entry.getKey())) return entry.getValue() + text.substring(entry.getKey().length());
@@ -286,15 +288,27 @@ class ReferenceSite {
         Element nav = new Element("nav").addClass("evermail-routes")
                 .attr("aria-labelledby", "code-routes");
         nav.appendElement("h2").attr("id", "code-routes").text(es ? "Explorar el código" : "Explore the code");
-        var targets = List.of("service/InboxService", "service/MailSendService", "model/package-summary", "repository/package-summary");
-        var labels = es ? List.of("Leer un correo", "Enviar un mensaje", "Modelos de correo", "Almacenamiento local")
-                : List.of("Read a message", "Send a message", "Mail models", "Local storage");
+        var targets = List.of("service/InboxService", "service/MailSendService", "model/package-summary",
+                "repository/package-summary", "util/AttachmentDownloads", "service/AvatarService",
+                "service/ImageProxySessions", "install/WindowsInstallation");
+        var labels = es ? List.of("Leer un correo", "Enviar un mensaje", "Modelos de correo", "Almacenamiento local",
+                "Descargar adjuntos", "Fotos de Google", "Imágenes y logotipos", "Instalar y desinstalar")
+                : List.of("Read a message", "Send a message", "Mail models", "Local storage",
+                "Download attachments", "Google photos", "Images and logos", "Install and uninstall");
         var descriptions = es ? List.of("De la caché o IMAP al cuerpo que muestra el lector.",
-                "De la preparación de adjuntos a la entrega por SMTP.", "Cómo se relacionan carpetas, mensajes y destinatarios.",
-                "Cómo guarda SQLite los mensajes, las fotos y los cursores.")
+                "De la selección de archivos a la entrega por SMTP.", "Cómo se relacionan carpetas, mensajes y destinatarios.",
+                "Persistencia, límites de caché y migración al esquema 7.",
+                "Cómo se comprueban y guardan los PDF y las imágenes en Descargas.",
+                "La foto de la cuenta en la barra lateral y las fotos de los remitentes.",
+                "Sesiones de Azure para imágenes externas y logotipos BIMI.",
+                "Configuración de Windows y borrado opcional de datos locales.")
                 : List.of("From the cache or IMAP to the body shown in the reader.",
-                "From preparing attachments to SMTP delivery.", "How folders, messages and recipients fit together.",
-                "How SQLite stores messages, photos and mailbox cursors.");
+                "From selecting files to SMTP delivery.", "How folders, messages and recipients fit together.",
+                "Persistence, cache limits and migration to schema 7.",
+                "How PDFs and images are checked and saved in Downloads.",
+                "The account photo in the sidebar and sender photos.",
+                "Azure sessions for external images and BIMI logos.",
+                "Windows setup and optional removal of local data.");
         Element list = nav.appendElement("ul");
         for (int i = 0; i < targets.size(); i++) {
             String target = targets.get(i);
@@ -311,18 +325,18 @@ class ReferenceSite {
     }
 
     private record Figure(String asset, String titleEs, String titleEn, String summaryEs, String summaryEn) {}
-    private static final Figure DATABASE = new Figure("er-diagram-1", "Relaciones de SQLite", "SQLite relationships",
-            "La cuenta posee los mensajes, los cursores por carpeta, las fotos y los intentos de envío. Cada destinatario pertenece a un mensaje o a un intento. Un envío confirmado puede tener una copia local vinculada.",
-            "An account owns messages, per-folder cursors, photos and send attempts. Each recipient belongs to a message or an attempt. A confirmed submission can have a linked local sent copy.");
+    private static final Figure DATABASE = new Figure("er-diagram-1", "Tablas principales de SQLite", "Core SQLite tables",
+            "La cuenta posee los mensajes, los cursores por carpeta, las fotos y los intentos de envío. Cada destinatario pertenece a un mensaje o a un intento. Fuera del diagrama, account_archive y archived_mail conservan las cuentas y los mensajes migrados.",
+            "An account owns messages, per-folder cursors, photos and send attempts. Each recipient belongs to a message or an attempt. Two additional tables, account_archive and archived_mail, preserve migrated accounts and messages.");
     private static final Figure IDENTITY = new Figure("uml-model-1", "Identidad y credenciales", "Identity and credentials",
-            "Account vincula la identidad del proveedor con la clave local. AuthorizationResult reúne la identidad validada y sus credenciales.",
-            "Account links the provider identity to its local key. AuthorizationResult carries the verified identity and its credentials.");
+            "Account vincula la identidad del proveedor con la clave local. OAuthCredentials mantiene en memoria la prueba de identidad que permite solicitar una sesión del proxy.",
+            "Account links the provider identity to its local key. OAuthCredentials keeps the identity proof used to request a proxy session in memory.");
     private static final Figure MAIL = new Figure("uml-model-2", "Carpetas y contenido", "Mailboxes and content",
-            "InboxPage contiene encabezados y un cursor de continuación. RemoteMailId identifica el mensaje por carpeta y generación. MailPresentation contiene el resultado saneado que muestra el lector.",
-            "InboxPage contains headers and a continuation cursor. RemoteMailId identifies a message within a folder and generation. MailPresentation holds the sanitized result shown in the reader.");
+            "InboxPage contiene encabezados y un cursor de continuación. RemoteMailId identifica el mensaje por carpeta y generación. MailContent incluye la lista de adjuntos. MailPresentation prepara una copia del DOM solo cuando el lector necesita actualizarlo.",
+            "InboxPage contains headers and a continuation cursor. RemoteMailId identifies a message within a folder and generation. MailContent lists attachments. MailPresentation prepares a DOM snapshot only when the reader needs an update.");
     private static final Figure OUTBOX = new Figure("uml-model-3", "Modelos de envío", "Submission models",
-            "ComposeRequest contiene destinatarios y texto. OutboxMessage conserva el intento y SendResult comunica su estado.",
-            "ComposeRequest carries recipients and text. OutboxMessage preserves the attempt and SendResult reports its state.");
+            "ComposeRequest incluye las rutas de los adjuntos. OutboxMessage conserva la huella de los archivos para comprobar los reintentos y SendResult comunica el estado.",
+            "ComposeRequest includes attachment paths. OutboxMessage keeps the file fingerprint for retry checks and SendResult reports the outcome.");
     private static final Figure READ = new Figure("lectura-y-cache-1", "Del buzón al lector", "From mailbox to reader",
             "La apertura busca el cuerpo en caché, lo recupera por IMAP si hace falta y prepara el texto o HTML antes de cargar imágenes externas.",
             "Opening a message checks the cached body, fetches it via IMAP if needed, and prepares the text or HTML before loading external images.");
@@ -372,12 +386,12 @@ class ReferenceSite {
             case "model/" -> switch (type) {
                 case "package-summary" -> List.of(IDENTITY, MAIL, OUTBOX);
                 case "Account", "AccountStatus", "AvatarPhoto", "AuthorizationResult", "Identity", "OAuthProvider", "OAuthCredentials", "CryptoContext", "StartupResult", "StartupStatus" -> List.of(IDENTITY);
-                case "ComposeRequest", "OutboxMessage", "SendResult", "DeliveryState" -> List.of(OUTBOX);
+                case "AttachmentFormat", "ComposeRequest", "OutboxMessage", "SendResult", "DeliveryState" -> List.of(OUTBOX);
                 default -> List.of(MAIL);
             };
             default -> switch (type) {
                 case "MailPresenter" -> List.of(READ, SEND);
-                case "MailPresentationService", "InboxService", "SafeMailBody" -> List.of(READ);
+                case "AttachmentDownloads", "MailPresentationService", "InboxService", "SafeMailBody" -> List.of(READ);
                 case "MailSendService" -> List.of(SEND);
                 default -> List.of();
             };

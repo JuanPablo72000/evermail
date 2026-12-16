@@ -10,7 +10,12 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 
-/** One-time conversion of prototype data. No provider UID can be inferred from an old message ID. */
+/**
+ * Converts prototype accounts and messages into the encrypted local archive.
+ * <p>Each converted message keeps its source identifier. An interrupted conversion resumes without assigning IMAP UIDs or advancing folder cursors.
+ * <p>Source tables with extra columns or unmapped records are retained to protect data that cannot be converted.
+ * @see DatabaseMigrator#finishArchive
+ */
 final class ArchiveMigration {
     private static final com.google.gson.Gson JSON = new com.google.gson.Gson();
     private final TransactionManager db;

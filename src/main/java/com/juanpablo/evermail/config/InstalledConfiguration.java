@@ -12,7 +12,12 @@ import java.util.Properties;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-/** Reads the packaged desktop registration and Windows-user-only overrides. */
+/**
+ * Reads desktop OAuth registrations and the proxy endpoint from the installed application.
+ * <p>The OIDC distribution uses packaged client identifiers, redirect ports and the proxy URL. Each user signs in with their own account without creating a .env file.
+ * <p>Older installations can read settings protected with Windows DPAPI for the current user.
+ * @see com.juanpablo.evermail.service.ImageProxySessions
+ */
 public final class InstalledConfiguration {
     public static final String FILE_NAME = "provider-settings.dat";
     private static final String DEFAULTS_NAME = "desktop-oauth.properties";

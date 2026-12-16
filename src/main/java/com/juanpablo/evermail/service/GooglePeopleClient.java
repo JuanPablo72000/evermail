@@ -15,7 +15,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import javax.imageio.ImageIO;
 
-/** Single-owner People directory. Tokens go only to people.googleapis.com, never to photo hosts. */
+/**
+ * Retrieves the Google profile and contact photos through the People API.
+ * <p>Tokens go only to people.googleapis.com, never to photo hosts.
+ */
 public final class GooglePeopleClient {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();
@@ -54,6 +57,10 @@ public final class GooglePeopleClient {
         return AvatarPhoto.Status.ABSENT;
     }
 
+    /**
+     * Requests only photos from the signed-in Google profile and skips default images.
+     * <p>The primary photo takes precedence. Downloads use HTTPS on Google image hosts without the bearer token or redirects.
+     */
     AvatarPhoto profile(String bearer, Deadline deadline) throws Exception {
         URI uri = URI.create("https://people.googleapis.com/v1/people/me?personFields=photos&sources=READ_SOURCE_TYPE_PROFILE");
         Response response = transport.get(uri, bearer, 64 * 1024, deadline);

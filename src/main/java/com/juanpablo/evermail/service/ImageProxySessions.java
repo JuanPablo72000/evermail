@@ -13,7 +13,14 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** A single short-lived, account-bound image session shared by the image and BIMI workers. */
+/**
+ * Shares a short-lived Azure proxy session between external images and BIMI lookups for one account.
+ * <p>In OIDC mode the trusted session endpoint receives the Google or Microsoft ID token. The client checks the returned account fingerprint and accepts sessions of at most fifteen minutes.
+ * <p>Image requests use the session credential. If renewal fails, the message remains readable without remote images.
+ * @see ImageProxyClient
+ * @see BimiIndicator
+ * @see com.juanpablo.evermail.config.InstalledConfiguration
+ */
 public final class ImageProxySessions {
     // Never forward an identity assertion to an arbitrary URL from a modified local profile.
     static final String TRUSTED = "https://evermail-images-juanp-hjeyfehagffreba3.mexicocentral-01.azurewebsites.net/api/image";
@@ -48,6 +55,10 @@ public final class ImageProxySessions {
         enabled = TRUSTED.equals(config.imageProxyUrl()) && !operator.configured();
     }
 
+    /**
+     * Reuses the current session until thirty seconds before expiry or requests a new one for the selected account.
+     * <p>Operator configurations without OIDC use the configured proxy client directly.
+     */
     public ImageProxyClient forAccount(Account account, Deadline deadline) {
         if (!enabled) return operator;
         try {

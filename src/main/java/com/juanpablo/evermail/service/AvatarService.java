@@ -6,7 +6,13 @@ import com.juanpablo.evermail.repository.AvatarRepository;
 import java.time.*;
 import java.util.*;
 
-/** Used only by the avatar worker; session transitions drain that worker before deleting keys. */
+/**
+ * Loads the Google account photo and sender thumbnails on the avatar worker.
+ * <p>The sidebar requests the account profile first. Other addresses use contacts and other contacts. Missing photos leave the initial visible.
+ * <p>Each account has a separate profile cache entry. The worker stops before a session change can remove account keys.
+ * @see GooglePeopleClient#profile
+ * @see com.juanpablo.evermail.repository.AvatarRepository
+ */
 public final class AvatarService {
     private record Cached(AvatarPhoto photo, Instant expires) { }
     private final AuthService auth;

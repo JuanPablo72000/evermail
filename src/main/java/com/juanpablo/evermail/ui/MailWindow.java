@@ -24,7 +24,12 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.layout.*;
 import javafx.stage.*;
 
-/** JavaFX boundary: state and user actions only; services and credentials remain behind the presenter. */
+/**
+ * Displays the mailbox, composer and reader from presenter state.
+ * <p>The sidebar contains Inbox, Sent, Drafts and Settings. It displays the Google account photo when available and the initial otherwise.
+ * <p>The reader supports previous and next navigation and individual attachment downloads. Reply, forward, delete and archive actions are absent.
+ * @see com.juanpablo.evermail.presentation.MailPresenter
+ */
 public final class MailWindow {
     private final Stage stage;
     private final Runnable exit;

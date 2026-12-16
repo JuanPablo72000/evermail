@@ -6,6 +6,11 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.List;
 
+/**
+ * Records the delivery state and attachment fingerprint for a local submission.
+ * <p>The fingerprint lets a retry detect changes to the files originally selected in the composer.
+ * @see ComposeRequest
+ */
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class OutboxMessage {

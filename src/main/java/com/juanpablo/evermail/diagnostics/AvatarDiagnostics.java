@@ -35,7 +35,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Read-only database access and People GETs. Never logs identities, credentials or provider payloads. */
+/**
+ * Checks Google contacts, sender photos and optional Gmail BIMI information.
+ * <p>The diagnostic reads an active Google account from the current schema and closes SQLite before network requests. Renewed credentials stay in memory.
+ * @see com.juanpablo.evermail.service.GooglePeopleClient
+ */
 public final class AvatarDiagnostics {
     // The IDE may resolve account against the pre-migration database. Tested against the current schema.
     @SuppressWarnings("SqlResolve")

@@ -14,7 +14,12 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
 import javafx.scene.layout.Region;
 
-/** Reuses the authored row; no decrypted body is fetched just to draw an inbox row. */
+/**
+ * Renders a reusable row from the header without decrypting the message body.
+ * <p>A verified BIMI logo takes precedence over a contact photo. If neither is available, the row shows the initial. Empty rows release their graphics.
+ * @see com.juanpablo.evermail.service.BimiIndicator
+ * @see com.juanpablo.evermail.service.AvatarService
+ */
 final class MailCell extends ListCell<MailHeader> {
     private static final DateTimeFormatter MAIL_DATE = DateTimeFormatter.ofPattern("dd/MM HH:mm");
     private final Region row;

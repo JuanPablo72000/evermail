@@ -215,6 +215,17 @@ public class InboxService {
         });
     }
 
+    /**
+     * Reopens the original folder to download a single attachment by remote message identity.
+     * <p>A cached body can be read offline, but downloading a file requires the original message on the server.
+     * @param accountId the account that owns the message
+     * @param mailId the local identifier of the selected message
+     * @param file the attachment selected in the reader
+     * @param deadline the time and cancellation budget for the transfer
+     * @return the filename saved in Downloads
+     * @throws EvermailException if the message has no remote identity or the download fails
+     * @see com.juanpablo.evermail.util.AttachmentDownloads
+     */
     public String download(UUID accountId, UUID mailId, MailAttachment file, Deadline deadline) throws EvermailException {
         return coordinator.exclusive(accountId, deadline, () -> {
             RemoteMailId remote = mails.findHeader(accountId, mailId).getRemoteId();

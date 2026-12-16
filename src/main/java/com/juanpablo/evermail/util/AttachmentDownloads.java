@@ -13,7 +13,13 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Lists metadata from BODYSTRUCTURE. Only a user request opens the decoded part stream. */
+/**
+ * Lists PDF, PNG, JPEG, GIF and WebP attachments from IMAP BODYSTRUCTURE.
+ * <p>Opening a message reads attachment metadata. Only a download request reads the selected file.
+ * <p>The reader checks the MIME part, filename and file signature before saving up to 25 MiB of decoded data.
+ * <p>These checks do not detect malware. Evermail never opens the saved file automatically.
+ * @see com.juanpablo.evermail.service.InboxService#download
+ */
 public final class AttachmentDownloads {
     private static final int LIMIT = 25 * 1024 * 1024;
     private static final Pattern DEVICE = Pattern.compile(
@@ -54,6 +60,16 @@ public final class AttachmentDownloads {
         }
     }
 
+    /**
+     * Saves one attachment in the Windows Downloads folder.
+     * <p>Existing files keep their names. A duplicate gets a numeric suffix. The temporary file is removed on failure.
+     * <p>On supported volumes the saved file carries the Windows Internet zone marker.
+     * @param message the remote message selected by the reader
+     * @param file the part path and sanitized name listed for this message
+     * @param deadline the time and cancellation budget for the transfer
+     * @return the filename actually saved, including any numeric suffix
+     * @throws Exception if retrieval, validation or writing fails or the request is cancelled
+     */
     public static String download(Message message, MailAttachment file, Deadline deadline) throws Exception {
         Path directory = Path.of(Shell32Util.getKnownFolderPath(KnownFolders.FOLDERID_Downloads));
         return save(message, file, directory, deadline);

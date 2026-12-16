@@ -584,6 +584,10 @@ public final class MailPresenter {
 
     private String downloadStatus = "";
 
+    /**
+     * Starts one download for an attachment listed in the current reader and reports the final filename or failure.
+     * @param file the attachment selected in the reader
+     */
     public synchronized void download(MailAttachment file) {
         if (!available() || content == null || running.containsKey(Slot.DOWNLOAD)
                 || !content.getContent().getAttachments().contains(file)) return;

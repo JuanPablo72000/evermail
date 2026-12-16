@@ -19,6 +19,12 @@ public class DatabaseMigrator {
     private final SecurityUtil security;
     private final KeyStoreService keys;
 
+    /**
+     * Finishes pending archive conversion before committing schema version 7.
+     * @param deadline the time and cancellation budget for migration
+     * @throws EvermailException if conversion or verification cannot finish
+     * @see ArchiveMigration
+     */
     public void finishArchive(Deadline deadline) throws EvermailException {
         deadline.check();
         if (!pendingArchive) return;

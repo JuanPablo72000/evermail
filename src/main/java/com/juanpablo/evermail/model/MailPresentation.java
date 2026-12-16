@@ -1,6 +1,10 @@
 package com.juanpablo.evermail.model;
 
-/** Sanitized display result, prepared off the FX thread. Deliberately no body in toString. */
+/**
+ * Represents a sanitized message prepared outside the JavaFX thread.
+ * <p>The initial view uses the document directly to avoid allocating a second tree. Incremental updates can carry an immutable snapshot so the reader can replace images without reloading the page.
+ * @see com.juanpablo.evermail.service.MailPresentationService
+ */
 public final class MailPresentation {
     private final MailContent content;
     private final String document;

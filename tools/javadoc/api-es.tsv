@@ -115,7 +115,6 @@ Inspect the returned delivery state before offering another attempt.	Comprueba e
 Invoke actions on the same serial dispatcher used for notifications.	Ejecuta las acciones en el mismo despachador secuencial que entrega las notificaciones.
 It does not create sessions, call services or send mail.	Las sesiones, los servicios y el envío se gestionan por separado.
 JavaFX Task adapters for synchronous backend services and the standalone reader.	Adaptadores Task de JavaFX para servicios síncronos y para el lector independiente.
-JavaFX boundary: state and user actions only; services and credentials remain behind the presenter.	Conecta JavaFX con los estados y acciones del usuario. El presentador mantiene aparte servicios y credenciales.
 Keep only identifiers waiting for I/O; foreground operations always drain first.	Encola únicamente identificadores pendientes de entrada o salida y atiende primero las operaciones del usuario.
 Keeps native window controls; unsupported DWM colors fall back to the OS theme.	Conserva los controles nativos de la ventana y usa los colores del sistema cuando DWM carece de soporte.
 Kept separate from OAuthAuthenticationException because these failures are unrelated to the OAuth handshake itself — conflating them could cause a Service to react to a local encryption failure as if the user's session were invalid.	Se distingue de OAuthAuthenticationException para que un fallo de cifrado local no se interprete como una sesión OAuth inválida.
@@ -148,7 +147,6 @@ Non-blocking.	Regresa sin bloquear al llamador.
 OAuth 2.0 providers supported by Evermail, plus the mail server endpoints each provider exposes for IMAP/SMTP access via XOAUTH2.	Proveedores OAuth 2.0 admitidos por Evermail y servidores IMAP/SMTP a los que se accede mediante XOAUTH2.
 Only downloaded provider bodies are disposable.	Solo se pueden retirar cuerpos descargados de nuevo desde el proveedor.
 Only explicit image resolvers can access resources; the viewer cannot.	Únicamente los resolutores de imágenes suministrados pueden acceder a los recursos.
-Only the configured proxy receives requests or the function key.	Las solicitudes y la clave de función se envían exclusivamente al proxy configurado.
 Only the explicit legacy importer may use unauthenticated-context v0 data.	Solo el importador de datos antiguos puede leer datos v0 que carecen de contexto autenticado.
 Opens authenticated transports under the caller's deadline for a specific account.	Abre transportes autenticados para la cuenta indicada dentro del plazo recibido.
 Optional network work has a separate serial owner and shares cancellation/session validation.	Las operaciones de red opcionales tienen un trabajador secuencial propio y comparten la cancelación y validación de sesión.
@@ -231,10 +229,8 @@ Serialized Form	Forma serializada
 Serializes access to one SQLite connection and accounts for outstanding disk reservations across network calls.	Serializa el acceso a una conexión SQLite y contabiliza las reservas de disco mientras hay operaciones de red.
 Serializes backend work and session transitions.	Serializa las operaciones del backend y las transiciones de sesión.
 Serializes operations on the same account, including credential changes and work using its mail transport.	Serializa las operaciones de la misma cuenta, incluidos los cambios de credenciales y el uso de sus transportes de correo.
-Session cache in the same budgeted SQLite database, encrypted with the account key.	Caché de sesión cifrada con la clave de cuenta y sujeta al presupuesto de la base SQLite.
 Session inbox/draft caches only.	Limpia las cachés de sesión de Entrada y Borradores.
 Short-lived account scope: no retained keys or plaintext cache between database operations.	Contexto de cuenta de corta duración. Las claves y el texto descifrado se liberan entre operaciones de base de datos.
-Single-owner People directory.	Directorio de People API con un único propietario.
 Small real-network sample.	Muestra pequeña de lecturas con red real.
 Standalone JavaFX reader backed by the mail facade.	Lector JavaFX independiente conectado a la fachada de correo.
 Starts the JavaFX mail window or opens an isolated preview selected by the preview argument.	Inicia la ventana JavaFX o abre la vista previa aislada que indica el argumento preview.
@@ -264,11 +260,9 @@ Unrelated files in the data directory count against the budget but are never del
 Updates the DOM in place for another HTML snapshot of the same mail ID.	Actualiza el DOM existente para mostrar otra instantánea HTML del mismo mensaje.
 Upgrades SQLite structure before account recovery and per-record metadata migration.	Actualiza la estructura de SQLite antes de recuperar las cuentas y migrar los metadatos por registro.
 Upgrades the structural schema and user_version in one transaction.	Actualiza la estructura del esquema y user_version en una transacción.
-Used only by the avatar worker; session transitions drain that worker before deleting keys.	De uso exclusivo del trabajador de fotos. Las transiciones de sesión esperan a que termine antes de eliminar claves.
 Validates and normalizes the outgoing request before a submission can enter the outbox.	Valida y normaliza el mensaje saliente antes de registrarlo en la cola de envío.
 Values exchanged by the mail transport, persistence layer and presentation layer.	Valores que intercambian el transporte de correo, la persistencia y la presentación.
 Verifies the signed ID token for the configured OAuth client before deriving the account identity.	Verifica el token de identidad firmado para el cliente OAuth configurado antes de obtener la identidad de la cuenta.
-Version-zero rows remain in legacy_* tables, encrypted with their original keys.	Las filas de la versión cero permanecen en tablas legacy_* con sus claves de cifrado originales.
 Waiting for the lock consumes the supplied deadline.	La espera del bloqueo consume tiempo del plazo recibido.
 a clone of this object, except with this updated property (returns	una copia de este objeto con la propiedad actualizada (devuelve
 a hash code value for this object	el código hash del objeto
@@ -305,7 +299,6 @@ Artwork associated with one message after checking its receiving provider's auth
 Bounded, static artwork for a single message with receiver-validated BIMI.	Imagen estática de tamaño limitado para un mensaje cuyo indicador BIMI validó el proveedor receptor.
 Centers the folder label in the free part of its row after laying out the search controls.	Centra el nombre de la carpeta en el espacio que dejan libre los controles de búsqueda.
 Checks Gmail's receipt before using an embedded indicator or looking up BIMI for the From domain.	Comprueba la información de recepción de Gmail antes de usar un indicador incrustado o consultar BIMI para el dominio del campo From.
-Coordinates Windows setup with the process that owns the local mail data.	Coordina la instalación en Windows con el proceso que gestiona los datos locales de correo.
 Explicitly purges regenerable Inbox, Drafts and avatar data.	Elimina los datos regenerables de Entrada, Borradores y las fotos de remitentes cuando se solicita la limpieza.
 Retains accounts, Sent and outbox.	Conserva las cuentas, los mensajes enviados y los registros de envío.
 Gmail message received over the account's existing verified IMAPS connection.	Mensaje de Gmail recibido por la conexión IMAPS ya verificada de la cuenta.
@@ -315,7 +308,6 @@ The original SVG document never reaches JavaFX or WebView.	El documento SVG orig
 Protects an exact copy of the supplied dotenv file using the current Windows user.	Protege una copia exacta del archivo dotenv suministrado con las credenciales del usuario actual de Windows.
 Read a small group of optional UI headers under one SQLite read transaction.	Lee un grupo reducido de encabezados opcionales para la interfaz en una sola transacción de lectura de SQLite.
 Reads only the selected headers of an existing, verified Gmail connection.	Lee los encabezados seleccionados de una conexión a Gmail ya verificada.
-Reads the packaged desktop registration and Windows-user-only overrides.	Lee el registro de la aplicación de escritorio incluido en el paquete y los ajustes específicos del usuario de Windows.
 Scans cached, decrypted headers in batches.	Busca por lotes en los encabezados de la caché tras descifrarlos.
 Search terms and indexes are kept out of SQLite.	Los términos de búsqueda y sus índices se mantienen fuera de SQLite.
 Stores sparse matches so the reader can open them, without claiming coverage of the intervening messages.	Guarda las coincidencias para que el lector pueda abrirlas y mantiene intacta la cobertura de paginación entre ellas.
@@ -341,3 +333,86 @@ Carries the account and a stable submission ID for the current message, along wi
 Maps the filename extension to a MIME type and a packaged file icon.	Asocia la extensión del archivo con un tipo MIME y un icono incluido en la aplicación.
 The bytes and filename captured before SMTP, independent of later changes to the source file.	Bytes y nombre capturados antes de SMTP, independientes de cambios posteriores en el archivo de origen.
 Keeps blind recipients in the SMTP envelope and builds the outgoing MIME body.	Conserva los destinatarios de CCO en el sobre SMTP y construye el cuerpo MIME saliente.
+Lists PDF, PNG, JPEG, GIF and WebP attachments from IMAP BODYSTRUCTURE.	Identifica adjuntos PDF, PNG, JPEG, GIF y WebP a partir de BODYSTRUCTURE de IMAP.
+Opening a message reads attachment metadata. Only a download request reads the selected file.	Al abrir un correo se consultan los metadatos de los adjuntos. Solo se lee el archivo elegido cuando se solicita su descarga.
+The reader checks the MIME part, filename and file signature before saving up to 25 MiB of decoded data.	El lector comprueba la parte MIME, el nombre y la firma del archivo antes de guardar hasta 25 MiB de datos decodificados.
+These checks do not detect malware. Evermail never opens the saved file automatically.	Estas comprobaciones no detectan programas maliciosos. Evermail nunca abre el archivo guardado automáticamente.
+Saves one attachment in the Windows Downloads folder.	Guarda un adjunto en la carpeta Descargas de Windows.
+Existing files keep their names. A duplicate gets a numeric suffix. The temporary file is removed on failure.	Los archivos existentes conservan su nombre. Si hay un duplicado, se añade un sufijo numérico. Si la descarga falla, se elimina el archivo temporal.
+On supported volumes the saved file carries the Windows Internet zone marker.	En los volúmenes compatibles, el archivo conserva la marca de zona de Internet de Windows.
+the remote message selected by the reader	el mensaje remoto seleccionado en el lector
+the part path and sanitized name listed for this message	la ruta de la parte MIME y el nombre saneado que se mostraron para este mensaje
+the time and cancellation budget for the transfer	el plazo y el control de cancelación de la transferencia
+the filename actually saved, including any numeric suffix	el nombre final del archivo, incluido el sufijo numérico cuando corresponda
+if retrieval, validation or writing fails or the request is cancelled	si falla la recuperación, la validación o la escritura, o si se cancela la solicitud
+Reopens the original folder to download a single attachment by remote message identity.	Vuelve a abrir la carpeta original para descargar un adjunto mediante la identidad remota del mensaje.
+A cached body can be read offline, but downloading a file requires the original message on the server.	El cuerpo en caché puede leerse sin conexión. Para descargar un archivo se necesita el mensaje original en el servidor.
+the account that owns the message	la cuenta a la que pertenece el correo
+the local identifier of the selected message	el identificador local del mensaje seleccionado
+the attachment selected in the reader	el adjunto seleccionado en el lector
+the filename saved in Downloads	el nombre del archivo guardado en Descargas
+if the message has no remote identity or the download fails	si el correo carece de identidad remota o falla la descarga
+Carries the readable body, its recipients and the list of downloadable parts.	Agrupa el cuerpo legible, los destinatarios y la lista de adjuntos disponibles para descarga.
+Attachment descriptors contain no file bytes. The reader can display the body before remote images arrive.	Los descriptores de adjuntos no incluyen el contenido de los archivos. El lector puede mostrar el cuerpo antes de que lleguen las imágenes externas.
+Describes which parts of the cached representation are available.	Indica qué partes de la copia en caché están disponibles.
+Text-only copies allow manual recovery of formatting. Missing resources or attachment metadata can trigger a refresh.	Las copias de texto permiten recuperar el formato manualmente. Si faltan recursos o metadatos de adjuntos, se puede volver a consultar el correo.
+Starts one download for an attachment listed in the current reader and reports the final filename or failure.	Inicia la descarga de un adjunto del correo abierto e informa del nombre final o del fallo.
+Highlights the entire attachment area once while a file drag is accepted.	Resalta toda la zona de adjuntos mientras se acepta el arrastre de archivos.
+whether the current drag can be dropped here	indica si se pueden soltar aquí los archivos arrastrados
+Loads the Google account photo and sender thumbnails on the avatar worker.	Carga la foto de la cuenta de Google y las miniaturas de remitentes en el hilo de avatares.
+The sidebar requests the account profile first. Other addresses use contacts and other contacts. Missing photos leave the initial visible.	La barra lateral da prioridad al perfil de la cuenta. Para las demás direcciones se consultan los contactos y otros contactos. Si falta la foto, se conserva la inicial.
+Each account has a separate profile cache entry. The worker stops before a session change can remove account keys.	Cada cuenta tiene una entrada de caché independiente para su perfil. El hilo se detiene antes de eliminar claves durante un cambio de sesión.
+Requests only photos from the signed-in Google profile and skips default images.	Solicita solo las fotos del perfil de Google conectado y omite las imágenes predeterminadas.
+The primary photo takes precedence. Downloads use HTTPS on Google image hosts without the bearer token or redirects.	Se prefiere la foto principal. La descarga usa HTTPS en los servidores de imágenes de Google, sin enviar el token ni seguir redirecciones.
+Stores encrypted thumbnails across restarts under the shared SQLite storage limit.	Conserva las miniaturas cifradas entre reinicios dentro del límite compartido de SQLite.
+Successful lookups expire after one day and missing photos after ten minutes. Signing out removes the account cache.	Las fotos caducan al cabo de un día y las consultas sin foto a los diez minutos. Al cerrar sesión se elimina la caché de la cuenta.
+Shares a short-lived Azure proxy session between external images and BIMI lookups for one account.	Comparte una sesión temporal del proxy de Azure entre las imágenes externas y las consultas BIMI de una cuenta.
+In OIDC mode the trusted session endpoint receives the Google or Microsoft ID token. The client checks the returned account fingerprint and accepts sessions of at most fifteen minutes.	En modo OIDC, el servicio de sesiones de confianza recibe el token de identidad de Google o Microsoft. El cliente comprueba la huella de la cuenta y acepta sesiones de hasta quince minutos.
+Image requests use the session credential. If renewal fails, the message remains readable without remote images.	Las solicitudes de imágenes usan la credencial de sesión. Si falla la renovación, el mensaje sigue siendo legible sin las imágenes remotas.
+Reuses the current session until thirty seconds before expiry or requests a new one for the selected account.	Reutiliza la sesión hasta treinta segundos antes de que caduque o solicita una nueva para la cuenta elegida.
+Operator configurations without OIDC use the configured proxy client directly.	Las configuraciones del operador sin OIDC usan directamente el cliente del proxy configurado.
+Sends image and logo requests only to the configured proxy and rejects redirects.	Envía solicitudes de imágenes y logotipos únicamente al proxy configurado y rechaza las redirecciones.
+Reads desktop OAuth registrations and the proxy endpoint from the installed application.	Lee los registros OAuth de escritorio y la dirección del proxy desde la aplicación instalada.
+The OIDC distribution uses packaged client identifiers, redirect ports and the proxy URL. Each user signs in with their own account without creating a .env file.	La distribución OIDC usa los identificadores de cliente, los puertos de redirección y la URL del proxy incluidos en el paquete. Cada usuario inicia sesión con su cuenta sin crear un archivo .env.
+Older installations can read settings protected with Windows DPAPI for the current user.	Las instalaciones anteriores pueden leer ajustes protegidos con DPAPI para el usuario actual de Windows.
+Coordinates installation and optional removal of local Evermail data on Windows.	Coordina la instalación y la eliminación opcional de datos locales de Evermail en Windows.
+Updates and the default uninstall preserve the profile. In Windows Settings, choose Installed apps, Evermail, then Uninstall to request removal of local data.	Las actualizaciones y la desinstalación predeterminada conservan el perfil. Para solicitar el borrado local, abre Configuración de Windows, Aplicaciones instaladas, Evermail y Desinstalar.
+Explicit removal checks the data lock before deleting managed database files, settings, temporary files and account keys. It leaves downloaded attachments, unrelated files and provider mail untouched.	El borrado explícito comprueba el bloqueo antes de eliminar los archivos de la base, los ajustes, los temporales administrados y las claves de cuenta. Conserva los adjuntos descargados, los archivos ajenos y los correos del proveedor.
+Converts prototype accounts and messages into the encrypted local archive.	Convierte las cuentas y los mensajes del prototipo al archivo local cifrado.
+Each converted message keeps its source identifier. An interrupted conversion resumes without assigning IMAP UIDs or advancing folder cursors.	Cada mensaje convertido conserva su identificador de origen. Si se interrumpe el proceso, la conversión se reanuda sin asignar UID de IMAP ni avanzar los cursores de carpeta.
+Source tables with extra columns or unmapped records are retained to protect data that cannot be converted.	Se conservan las tablas de origen con columnas adicionales o registros sin correspondencia para proteger los datos que no se pueden convertir.
+Finishes pending archive conversion before committing schema version 7.	Finaliza la conversión pendiente del archivo antes de confirmar la versión 7 del esquema.
+the time and cancellation budget for migration	el plazo y el control de cancelación de la migración
+if conversion or verification cannot finish	si la conversión o la verificación no pueden completarse
+Manages SQLite transactions, schema upgrades, field encryption and cache eviction.	Gestiona las transacciones de SQLite, las migraciones, el cifrado de campos y la limpieza de la caché.
+Closing the window preserves mail, read flags, photos and folder cursors. Signing out removes local data and keys for the selected account.	Al cerrar la ventana se conservan los correos, las marcas de lectura, las fotos y los cursores de carpeta. Al cerrar sesión se eliminan los datos y las claves locales de la cuenta elegida.
+Inbox, Sent and Drafts share a limit of 100 replaceable bodies within the overall budget of 2,000,000,000 bytes. Local sent copies and submission records are protected from eviction.	Entrada, Enviados y Borradores comparten un límite de 100 cuerpos recuperables dentro del presupuesto total de 2.000.000.000 bytes. La limpieza protege las copias locales de los envíos y sus registros.
+Schema 7 links accounts through account_archive and stores converted messages in archived_mail separately from IMAP mail.	El esquema 7 vincula las cuentas mediante account_archive y guarda los mensajes convertidos en archived_mail por separado del correo IMAP.
+Displays the mailbox, composer and reader from presenter state.	Muestra el buzón, el editor y el lector a partir del estado del presentador.
+The sidebar contains Inbox, Sent, Drafts and Settings. It displays the Google account photo when available and the initial otherwise.	La barra lateral contiene Bandeja de Entrada, Enviados, Borradores y Configuración. Muestra la foto de la cuenta de Google cuando está disponible y la inicial en los demás casos.
+The reader supports previous and next navigation and individual attachment downloads. Reply, forward, delete and archive actions are absent.	El lector permite ir al correo anterior o siguiente y descargar adjuntos individuales. Se retiraron los botones de responder, reenviar, eliminar y archivar.
+Retrieves the Google profile and contact photos through the People API.	Consulta el perfil y las fotos de contactos de Google mediante la API People.
+Windows installation, profile locking and optional local data removal.	Instalación en Windows, bloqueo del perfil y eliminación opcional de datos locales.
+Logo requests have their own I/O queue so the reader can prepare images immediately.	Las solicitudes de logotipos tienen una cola independiente para que el lector pueda preparar imágenes sin esperar.
+Image and logo workers share the same account lock as avatar requests during renewal.	Durante la renovación, las tareas de imágenes, logotipos y avatares comparten el bloqueo de la cuenta.
+CPU/image orchestration runs off the account worker.	La preparación de imágenes se coordina fuera del hilo de la cuenta.
+MIME part coordinates within a message and a safe, single-component download name.	Ubicación de la parte MIME en el mensaje y nombre de descarga saneado sin directorios.
+The first paint loads the document directly.	La primera presentación carga el documento directamente.
+Only subsequent image batches need a DOM patch.	Solo los lotes de imágenes posteriores requieren actualizar el DOM.
+Requests come from the sidebar, visible rows and the reader; only one lookup runs and duplicates share its result.	La barra lateral, las filas visibles y el lector solicitan fotos. Se ejecuta una consulta a la vez y las solicitudes repetidas comparten el resultado.
+Archive entries have no trustworthy IMAP UID.	Los mensajes del archivo carecen de un UID de IMAP fiable.
+Read at most one page without fetching bodies.	Se lee como máximo una página sin cargar los cuerpos.
+One envelope for all new bodies, including locally confirmed sends.	Formato común para los cuerpos nuevos, incluidos los envíos confirmados localmente.
+Explicit upgrade/retry only: ordinary opens never discard offline text.	Solo se recupera el formato al solicitarlo expresamente. Al abrir el correo se conserva el texto disponible sin conexión.
+A local update may replace an existing DOM, even when the image bytes came from cache.	Una actualización local puede sustituir el DOM existente aunque la imagen proceda de la caché.
+Used by the logo worker.	Lo utiliza el hilo de logotipos.
+Holds the access token, refresh token, expiration time and optional identity proof.	Contiene los tokens de acceso y renovación, la fecha de caducidad y una prueba de identidad opcional.
+The repository encrypts the access and refresh tokens. The identity proof used to request a proxy session stays in memory.	El repositorio cifra los tokens de acceso y renovación. La prueba de identidad que permite solicitar una sesión del proxy se mantiene en memoria.
+Renders a reusable row from the header without decrypting the message body.	Dibuja una fila reutilizable a partir del encabezado sin descifrar el cuerpo del correo.
+A verified BIMI logo takes precedence over a contact photo. If neither is available, the row shows the initial. Empty rows release their graphics.	Un logotipo BIMI verificado tiene prioridad sobre la foto de contacto. Cuando faltan ambos, se muestra la inicial. Las filas vacías liberan sus imágenes.
+Checks Google contacts, sender photos and optional Gmail BIMI information.	Comprueba los contactos de Google, las fotos de remitentes y, de forma opcional, los datos BIMI de Gmail.
+The diagnostic reads an active Google account from the current schema and closes SQLite before network requests. Renewed credentials stay in memory.	El diagnóstico consulta una cuenta activa de Google en el esquema actual y cierra SQLite antes de las solicitudes de red. Las credenciales renovadas se mantienen en memoria.
+Records the delivery state and attachment fingerprint for a local submission.	Registra el estado de entrega y la huella de los adjuntos de un envío local.
+The fingerprint lets a retry detect changes to the files originally selected in the composer.	La huella permite detectar si los archivos seleccionados en el editor cambiaron antes de un reintento.
+Represents a sanitized message prepared outside the JavaFX thread.	Representa un mensaje saneado que se prepara fuera del hilo de JavaFX.
+The initial view uses the document directly to avoid allocating a second tree. Incremental updates can carry an immutable snapshot so the reader can replace images without reloading the page.	La vista inicial usa el documento directamente para evitar crear un segundo árbol. Las actualizaciones pueden incluir una copia inmutable para sustituir imágenes sin recargar la página.

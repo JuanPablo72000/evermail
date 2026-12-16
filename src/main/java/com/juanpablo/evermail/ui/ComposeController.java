@@ -94,6 +94,10 @@ public final class ComposeController {
         attachments.setOnDragExited(event -> highlightDropArea(false));
     }
 
+    /**
+     * Highlights the entire attachment area once while a file drag is accepted.
+     * @param active whether the current drag can be dropped here
+     */
     void highlightDropArea(boolean active) {
         var styles = attachments.getStyleClass();
         if (active == styles.contains(FILE_DRAG)) return;

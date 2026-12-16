@@ -9,7 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Session cache in the same budgeted SQLite database, encrypted with the account key. */
+/**
+ * Stores encrypted thumbnails across restarts under the shared SQLite storage limit.
+ * <p>Successful lookups expire after one day and missing photos after ten minutes. Signing out removes the account cache.
+ */
 public final class AvatarRepository {
     private final TransactionManager transactions;
     private final AccountRepository accounts;
