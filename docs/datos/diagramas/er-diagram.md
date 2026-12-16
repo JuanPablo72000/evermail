@@ -1,6 +1,6 @@
 # Modelo entidad-relación de SQLite
 
-Evermail 1.0.0 usa siete tablas activas en el esquema 5. El diagrama muestra las columnas físicas y la cardinalidad que permite SQLite. Una base migrada puede conservar además tablas de archivo con el prefijo `legacy_`. [Definición SQL](../../../src/main/resources/db/schema.sql) · [Migración a v5](../../../src/main/resources/db/migrate-mailbox-v5.sql)
+Evermail usa diez tablas en el esquema 7. El diagrama muestra las columnas físicas y la cardinalidad que permite SQLite. Una base migrada puede conservar además tablas de archivo con el prefijo `legacy_`. [Definición SQL](../../../src/main/resources/db/schema.sql) · [Migraciones](../../../src/main/java/com/juanpablo/evermail/repository/DatabaseMigrator.java)
 
 ```mermaid
 erDiagram
@@ -15,6 +15,17 @@ erDiagram
         TEXT refresh_token_cipher
         INTEGER token_expires_at
         TEXT status
+    }
+    account_archive {
+        TEXT id_account PK, FK
+        INTEGER source_key UK
+        INTEGER pending_identity
+    }
+    archived_mail {
+        TEXT id_account PK, FK
+        INTEGER source_id PK
+        TEXT header_cipher
+        TEXT body_cipher
     }
     avatar_cache {
         TEXT id_account PK, FK
@@ -76,12 +87,19 @@ erDiagram
         TEXT email
         TEXT recipient_type
     }
+    outbox_attachment_fingerprint {
+        TEXT id_outbox PK, FK
+        TEXT fingerprint_cipher
+    }
+    account ||--o| account_archive : vincula
+    account ||--o{ archived_mail : archiva
     account ||--o{ avatar_cache : conserva
     account ||--o{ inbox_state : sincroniza
     account ||--o{ mail : posee
     account ||--o{ outbox_message : origina
     mail ||--o{ mail_recipient : tiene
     outbox_message ||--o{ outbox_recipient : tiene
+    outbox_message ||--o| outbox_attachment_fingerprint : verifica
     outbox_message |o--o| mail : produce
 ```
 
@@ -96,6 +114,7 @@ erDiagram
 | `mail_recipient` | Mensaje y clave de dirección | Dirección, nombre opcional y rol TO, CC o BCC. Para filas protegidas, la clave de búsqueda es un HMAC ligado a la cuenta y al mensaje. |
 | `outbox_message` | UUID del intento de envío | ID de mensaje SMTP único y estable, asunto, cuerpo, estado duradero y último código de error. Permite terminar el registro local tras una interrupción. |
 | `outbox_recipient` | Intento y clave de dirección | Dirección y rol del destinatario en el intento de envío. La aplicación exige destinatarios al preparar el intento. |
+| `outbox_attachment_fingerprint` | UUID del intento | Huella cifrada para comprobar que un reintento conserva los mismos adjuntos. La fila se elimina en cascada con el intento. |
 
 El índice único parcial de correo remoto abarca `(id_account, direction, mailbox_name, uid_validity, remote_uid)` para filas con UID. Un mismo UID puede aparecer en dos carpetas. Las referencias a cuenta y a destinatarios usan borrado en cascada. El enlace opcional y único `mail.outbound_id` usa RESTRICT para proteger el intento de envío. Los tiempos enteros se guardan en milisegundos desde la época Unix.
 
@@ -107,7 +126,9 @@ El índice único parcial de correo remoto abarca `(id_account, direction, mailb
 | 3 | `avatar_cache` incorpora las miniaturas y su caducidad. |
 | 4 | `metadata_version` permite cifrar de forma reanudable el asunto, el remitente, el ID de mensaje recibido y los datos de destinatarios. Cada fila se confirma junto con sus destinatarios. |
 | 5 | Se separan carpetas e identidades remotas y se reconstruyen las tablas afectadas dentro de una transacción, conservando los cuerpos cifrados y los envíos previos. |
+| 6 | Se añade la huella de los adjuntos para los nuevos intentos que incluyan archivos. |
+| 7 | El archivo de mensajes sin UID se vincula por cuenta. Sus encabezados y cuerpos se cifran por separado. La reautorización sustituye la identidad provisional. |
 
 La identidad de cuenta, los nombres de carpeta, UID, fechas, indicadores, estados e ID SMTP de outbox siguen siendo datos operativos visibles. Las claves de cuenta se guardan en el almacén del sistema. Los índices parciales de `metadata_version=0` permiten localizar los registros por migrar. [Persistencia y seguridad](../../arquitectura/persistencia-y-seguridad.md)
 
-Al iniciar y cerrar la ventana se eliminan Entrada, Borradores, sus destinatarios, sus cursores y las fotos de sesión. Enviados y outbox se conservan. Bajo presión de espacio puede retirarse el cuerpo regenerable de cualquier carpeta remota. La copia local confirmada de un envío permanece protegida. [Política de almacenamiento](../../desarrollo/descarga-y-limpieza.md)
+El correo descargado, sus estados, los cursores y las fotos se conservan entre aperturas. Bajo presión de espacio puede retirarse el cuerpo regenerable de cualquier carpeta remota. La copia local confirmada de un envío permanece protegida. [Política de almacenamiento](../../desarrollo/descarga-y-limpieza.md)

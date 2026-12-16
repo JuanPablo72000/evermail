@@ -12,10 +12,19 @@ public final class MailPresentation {
         this(content, document, false);
     }
     public MailPresentation(MailContent content, String document, boolean proxyDenied) {
+        this(content, document, proxyDenied, true);
+    }
+
+    /** The first paint loads the document directly. Only subsequent image batches need a DOM patch. */
+    public static MailPresentation initial(MailContent content, String document) {
+        return new MailPresentation(content, document, false, false);
+    }
+
+    private MailPresentation(MailContent content, String document, boolean proxyDenied, boolean patch) {
         this.content = content;
         this.document = document;
         this.proxyDenied = proxyDenied;
-        this.body = document == null ? null : snapshot(org.jsoup.Jsoup.parse(document).body());
+        this.body = !patch || document == null ? null : snapshot(org.jsoup.Jsoup.parse(document).body());
     }
     /** Immutable sanitized DOM snapshot, prepared on the backend for incremental image updates. */
     private static DisplayNode snapshot(org.jsoup.nodes.Node root) {

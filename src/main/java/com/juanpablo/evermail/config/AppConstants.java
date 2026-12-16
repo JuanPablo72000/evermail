@@ -14,13 +14,17 @@ public final class AppConstants {
     public static final int MAX_SUBJECT_CHARS = 4096;
     public static final int MAX_NAME_CHARS = 1024;
     public static final int MAX_RECIPIENTS = 500;
+    public static final int MAX_OUTGOING_ATTACHMENTS = 20;
+    public static final int MAX_OUTGOING_ATTACHMENT_BYTES = 15 * 1024 * 1024;
     public static final int MAX_MIME_PARTS = 256;
     public static final int MAX_HTML_NODES = 20_000;
     public static final Duration STARTUP_BUDGET = Duration.ofSeconds(5);
+    public static final Duration RESTORE_SESSION_BUDGET = Duration.ofSeconds(20);
     public static final Duration INBOX_BUDGET = Duration.ofSeconds(30);
     public static final int MAX_SEARCH_CHARS = 200;
     public static final Duration OPEN_HEADER_BUDGET = Duration.ofSeconds(2);
     public static final Duration CONTENT_BUDGET = Duration.ofSeconds(30);
+    public static final Duration PREFETCH_BUDGET = Duration.ofSeconds(5);
     public static final Duration SEND_BUDGET = Duration.ofSeconds(60);
     public static final Duration OAUTH_AUTHORIZATION_TIMEOUT = Duration.ofMinutes(3);
     public static final Duration TOKEN_REFRESH_MARGIN = Duration.ofSeconds(60);

@@ -106,3 +106,22 @@ CREATE TABLE IF NOT EXISTS outbox_recipient (
     recipient_type TEXT NOT NULL CHECK (recipient_type IN ('TO', 'CC', 'BCC')),
     PRIMARY KEY (id_outbox, address_key)
 );
+
+CREATE TABLE IF NOT EXISTS outbox_attachment_fingerprint (
+    id_outbox TEXT PRIMARY KEY REFERENCES outbox_message(id_outbox) ON DELETE CASCADE,
+    fingerprint_cipher TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_archive (
+    id_account TEXT PRIMARY KEY REFERENCES account(id_account) ON DELETE CASCADE,
+    source_key INTEGER NOT NULL UNIQUE CHECK(source_key >= 0),
+    pending_identity INTEGER NOT NULL CHECK(pending_identity IN (0,1))
+);
+
+CREATE TABLE IF NOT EXISTS archived_mail (
+    id_account TEXT NOT NULL REFERENCES account(id_account) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    header_cipher TEXT NOT NULL,
+    body_cipher TEXT NOT NULL,
+    PRIMARY KEY (id_account, source_id)
+);

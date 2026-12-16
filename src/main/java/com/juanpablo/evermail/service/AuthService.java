@@ -16,6 +16,35 @@ public class AuthService {
     private final EnvConfig config;
     private final AccountCoordinator coordinator;
     private final Clock clock;
+    private volatile Proof proof;
+
+    private static final class Proof {
+        final UUID account;
+        final String token;
+        final Instant until;
+        Proof(UUID account, String token, Instant until) {
+            this.account = account;
+            this.token = token;
+            this.until = until;
+        }
+    }
+
+    private void remember(UUID id, OAuthCredentials tokens) {
+        String token = tokens.getIdentityProof();
+        proof = token == null ? null : new Proof(id, token, Instant.now(clock).plusSeconds(2700));
+    }
+
+    // A cold start has only encrypted mail credentials. Ask the provider for a new OIDC assertion.
+    String proxyProof(UUID id, Deadline deadline) throws EvermailException {
+        return coordinator.exclusive(id, deadline, () -> {
+            var current = proof;
+            if (current != null && id.equals(current.account) && current.until.isAfter(Instant.now(clock)))
+                return current.token;
+            return credentials(id, deadline, true).getIdentityProof();
+        });
+    }
+
+    void clearProof() { proof = null; }
 
     public AuthService(AccountRepository accounts, KeyStoreService keys, OAuthGateway oauth,
                        EnvConfig config, AccountCoordinator coordinator, Clock clock) {
@@ -30,12 +59,7 @@ public class AuthService {
     public synchronized Account login(OAuthProvider provider, CancellationToken cancellation) throws EvermailException {
         AuthorizationResult result = oauth.authorize(config.loadProvider(provider), cancellation);
         cancellation.check();
-        Account found = accounts.findByIdentity(result.getIdentity());
-        if (found == null) {
-            found = accounts.findByIdentity(new Identity(provider, "legacy:" + result.getIdentity().getEmail(),
-                    result.getIdentity().getEmail(), result.getIdentity().getDisplayName()));
-        }
-        final Account existing = found;
+        Account existing = accounts.findForLogin(result.getIdentity());
         if (existing != null) {
             return coordinator.exclusive(existing.getId(), Deadline.after(AppConstants.STARTUP_BUDGET), () -> {
                 Account current = accounts.require(existing.getId());
@@ -45,6 +69,7 @@ public class AuthService {
                 }
                 Account updated = current.withProviderSubject(result.getIdentity().getSubject()).withEmail(result.getIdentity().getEmail()).withDisplayName(result.getIdentity().getDisplayName());
                 accounts.activate(updated, tokens);
+                remember(updated.getId(), tokens);
                 return updated.withStatus(AccountStatus.ACTIVE);
             });
         }
@@ -55,6 +80,7 @@ public class AuthService {
         try {
             keys.create(account.getKeyRef());
             accounts.activate(account, result.getCredentials());
+            remember(account.getId(), result.getCredentials());
             return account.withStatus(AccountStatus.ACTIVE);
         } catch (EvermailException e) {
             try {
@@ -69,26 +95,29 @@ public class AuthService {
     }
 
     public OAuthCredentials ensureCredentials(UUID id, Deadline deadline) throws EvermailException {
-        return coordinator.exclusive(id, deadline, () -> {
-            Account account = accounts.require(id);
-            if (account.getStatus() == AccountStatus.REAUTH_REQUIRED) {
-                throw new OAuthAuthenticationException(ErrorCode.REAUTH_REQUIRED, "Please authorize this account again");
+        return coordinator.exclusive(id, deadline, () -> credentials(id, deadline, false));
+    }
+
+    private OAuthCredentials credentials(UUID id, Deadline deadline, boolean renew) throws EvermailException {
+        Account account = accounts.require(id);
+        if (account.getStatus() == AccountStatus.REAUTH_REQUIRED) {
+            throw new OAuthAuthenticationException(ErrorCode.REAUTH_REQUIRED, "Please authorize this account again");
+        }
+        OAuthCredentials credentials = accounts.readCredentials(id);
+        if (!renew && credentials.getExpiresAt().isAfter(Instant.now(clock).plus(AppConstants.TOKEN_REFRESH_MARGIN))) {
+            return credentials;
+        }
+        try {
+            OAuthCredentials updated = oauth.refresh(config.loadProvider(account.getProvider()), credentials, deadline);
+            accounts.activate(account, updated);
+            remember(id, updated);
+            return updated;
+        } catch (OAuthAuthenticationException e) {
+            if (e.getErrorCode() == ErrorCode.REAUTH_REQUIRED || e.getErrorCode() == ErrorCode.OAUTH_MAIL_PERMISSION_MISSING) {
+                accounts.setStatus(id, AccountStatus.REAUTH_REQUIRED);
             }
-            OAuthCredentials credentials = accounts.readCredentials(id);
-            if (credentials.getExpiresAt().isAfter(Instant.now(clock).plus(AppConstants.TOKEN_REFRESH_MARGIN))) {
-                return credentials;
-            }
-            try {
-                OAuthCredentials updated = oauth.refresh(config.loadProvider(account.getProvider()), credentials, deadline);
-                accounts.activate(account, updated);
-                return updated;
-            } catch (OAuthAuthenticationException e) {
-                if (e.getErrorCode() == ErrorCode.REAUTH_REQUIRED || e.getErrorCode() == ErrorCode.OAUTH_MAIL_PERMISSION_MISSING) {
-                    accounts.setStatus(id, AccountStatus.REAUTH_REQUIRED);
-                }
-                throw e;
-            }
-        });
+            throw e;
+        }
     }
 
     /** Checks local credentials and key availability at startup. The next operation that needs network credentials handles renewal. */
@@ -125,12 +154,9 @@ public class AuthService {
             if (account == null) {
                 return null;
             }
+            clearProof();
             accounts.setStatus(id, AccountStatus.DISCONNECTING);
-            keys.delete(account.getKeyRef());
-            String legacyRef = accounts.legacyKeyRef(id);
-            if (legacyRef != null) {
-                keys.delete(legacyRef);
-            }
+            accounts.deleteKeys(account);
             accounts.deleteLocal(id);
             return null;
         });

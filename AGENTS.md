@@ -1,8 +1,12 @@
 # Preferencias del usuario
 
+- Instalador de Windows (15 de diciembre de 2026). Al crear cada instalador, verificar que Configuración → Aplicaciones → Aplicaciones instaladas → Evermail → Desinstalar permita eliminar con una sola elección explícita la aplicación y todos sus datos locales administrados, incluidas credenciales, cachés, configuración y temporales, sin limpieza manual. Conservar los datos por defecto y durante actualizaciones. No borrar archivos ajenos, adjuntos guardados por el usuario ni originales del proveedor. Probar en un perfil aislado y comunicar cualquier archivo bloqueado.
+
 - No modificar el archivo `.env` original del proyecto. El usuario administra ese archivo personalmente.
 - Documentar las variables nuevas y los cambios de configuración necesarios únicamente en `.env.example`, e indicar al usuario qué debe completar en su `.env`.
 - No crear, sobrescribir ni revertir el `.env` como parte de tareas de implementación, pruebas o configuración sin una autorización explícita posterior del usuario.
+
+- El usuario retiró Calendario del alcance de Evermail. El menú lateral compartido muestra Bandeja de Entrada, Enviados, Borradores y Configuración, en ese orden.
 
 # Búsqueda y configuración cifrada — 10 de diciembre de 2026
 

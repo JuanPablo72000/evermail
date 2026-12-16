@@ -5,6 +5,7 @@ import com.juanpablo.evermail.exception.ErrorCode;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.navigation.NavigationRules.Route;
 import org.junit.jupiter.api.Test;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -39,7 +40,7 @@ class MailPresenterTest {
     }
     private void body(UUID id, boolean html) {
         MailContent content = new MailContent(id, "Private body", html ? "<p>Body</p>" : null,
-                html && backend.enhanceImages, false, List.of());
+                html && backend.enhanceImages, List.of());
         backend.contents.getLast().complete(new MailPresentation(content, html ? "<html>Body</html>" : null)); flush();
     }
 
@@ -62,6 +63,7 @@ class MailPresenterTest {
         backend.inboxes.getLast().complete(page(false, mail(1))); flush();
         assertEquals(1, presenter.state().inbox().items().size());
         assertEquals(PresentationBackend.InboxAction.REFRESH, backend.actions.getLast());
+        backend.inboxes.getLast().fail(ErrorCode.IMAP_CONNECTION_FAILED); flush();
         backend.inboxes.getLast().fail(ErrorCode.IMAP_CONNECTION_FAILED); flush();
         assertEquals(1, presenter.state().inbox().items().size());
         assertTrue(presenter.state().inbox().stale());
@@ -174,6 +176,27 @@ class MailPresenterTest {
         presenter.previousMail();
         assertNull(presenter.state().reader().mailId());
         assertFalse(presenter.state().canReadPrevious());
+    }
+
+    @Test void downloadRequiresClickAndLateCompletionDoesNotFollowNavigation() {
+        inbox(mail(1), mail(2));
+        presenter.openMail(mail(1).getId());
+        backend.headers.getLast().complete(mail(1)); flush();
+        var file = new MailAttachment("/1", "invoice.pdf");
+        var content = new MailContent(mail(1).getId(), "example", null, false, List.of(), List.of(file), MailContent.Coverage.COMPLETE);
+        backend.contents.getLast().complete(new MailPresentation(content, null)); flush();
+        assertTrue(backend.downloads.isEmpty());
+        presenter.download(file);
+        presenter.download(file);
+        assertEquals(1, backend.downloads.size());
+        assertTrue(presenter.state().reader().downloading());
+        backend.downloads.getLast().complete("invoice (1).pdf"); flush();
+        assertTrue(presenter.state().reader().downloadStatus().contains("invoice (1).pdf"));
+        presenter.download(file);
+        presenter.openMail(mail(2).getId());
+        assertTrue(backend.downloads.getLast().cancelled);
+        backend.downloads.getLast().complete("invoice (2).pdf"); flush();
+        assertEquals("", presenter.state().reader().downloadStatus());
     }
 
     @Test void readerLoadsHeaderThenBodyAndSwitchesFormatsWithoutMoreRequests() {
@@ -319,6 +342,41 @@ class MailPresenterTest {
         flush();
         assertEquals(Route.LOGIN, presenter.state().route());
         assertTrue(presenter.state().inbox().items().isEmpty());
+    }
+
+    @Test void attachmentsFollowTheDraftAndCanBeRemovedAfterASafeSendFailure() {
+        ready(SessionSnapshot.Phase.READY);
+        presenter.editDraft(draft);
+        Path first = Path.of("Informe.pdf").toAbsolutePath(), second = Path.of("Notas.md").toAbsolutePath();
+        assertTrue(presenter.addAttachments(List.of(first, second, first)));
+        assertEquals(List.of(first, second), presenter.state().compose().draft().attachments());
+
+        presenter.send();
+        assertEquals(List.of(first, second), backend.sentDraft.attachments());
+        assertFalse(presenter.addAttachments(List.of(Path.of("Otro.pdf"))));
+        presenter.removeAttachment(second);
+        assertEquals(List.of(first, second), presenter.state().compose().draft().attachments());
+
+        UUID previous = backend.submissions.getLast();
+        backend.sends.getLast().fail(ErrorCode.ATTACHMENT_NOT_FOUND); flush();
+        presenter.removeAttachment(second);
+        presenter.send();
+        assertNotEquals(previous, backend.submissions.getLast());
+        assertEquals(List.of(first), backend.sentDraft.attachments());
+        backend.sends.getLast().complete(new SendResult(backend.submissions.getLast(), DeliveryState.RECORDED, UUID.randomUUID(), null));
+        flush();
+        assertTrue(presenter.state().compose().draft().isEmpty());
+    }
+
+    @Test void rejectsTheWholeAttachmentBatchWhenItExceedsTheLimit() {
+        ready(SessionSnapshot.Phase.READY);
+        Path original = Path.of("Informe.pdf").toAbsolutePath();
+        assertTrue(presenter.addAttachments(List.of(original)));
+        var additional = java.util.stream.IntStream.range(0, com.juanpablo.evermail.config.AppConstants.MAX_OUTGOING_ATTACHMENTS)
+                .mapToObj(i -> Path.of("archivo-" + i + ".pdf")).toList();
+        assertFalse(presenter.addAttachments(additional));
+        assertEquals(List.of(original), presenter.state().compose().draft().attachments());
+        assertEquals(ErrorCode.ATTACHMENT_COUNT_EXCEEDED, presenter.state().compose().error().code());
     }
 
     @Test void sendPreventsDoubleSubmissionAndPreservesIdentityAcrossConnectionFailure() {
@@ -518,6 +576,23 @@ class MailPresenterTest {
         assertEquals(ErrorCode.IMAP_FOLDER_NOT_FOUND, presenter.state().inbox().error().code());
     }
 
+    @Test void initialInboxRetriesOneTimeoutWithoutDiscardingCachedHeaders() {
+        ready(SessionSnapshot.Phase.READY);
+        presenter.loadInbox();
+        MailHeader cached = mail(1);
+        backend.inboxes.getLast().complete(page(false, cached)); flush();
+        backend.inboxes.getLast().fail(ErrorCode.NETWORK_TIMEOUT); flush();
+        assertEquals(List.of(PresentationBackend.InboxAction.CACHE, PresentationBackend.InboxAction.REFRESH,
+                PresentationBackend.InboxAction.REFRESH), backend.actions);
+        assertEquals(List.of(cached), presenter.state().inbox().items());
+        assertTrue(presenter.state().inbox().loading());
+        assertNull(presenter.state().inbox().error());
+        backend.inboxes.getLast().fail(ErrorCode.NETWORK_TIMEOUT); flush();
+        assertEquals(3, backend.actions.size());
+        assertEquals(ErrorCode.NETWORK_TIMEOUT, presenter.state().inbox().error().code());
+        assertEquals(List.of(cached), presenter.state().inbox().items());
+    }
+
     @Test void bimiRunsAfterInboxLoadAndIgnoresLateRepliesWhenChangingFolders() {
         ready(SessionSnapshot.Phase.READY);
         presenter.refreshInbox();
@@ -563,6 +638,12 @@ class MailPresenterTest {
         List<Pending<InboxPage>> inboxes = new ArrayList<>();
         List<InboxAction> actions = new ArrayList<>();
         List<Pending<MailHeader>> headers = new ArrayList<>();
+        List<Pending<String>> downloads = new ArrayList<>();
+        public OperationHandle<String> download(UUID id, MailAttachment file) {
+            var pending = new Pending<String>(session.version());
+            downloads.add(pending);
+            return pending;
+        }
         List<Pending<MailPresentation>> contents = new ArrayList<>();
         boolean enhanceImages;
         List<Pending<MailPresentation>> images = new ArrayList<>();
@@ -580,6 +661,7 @@ class MailPresenterTest {
         }
         List<Pending<SendResult>> sends = new ArrayList<>();
         List<UUID> submissions = new ArrayList<>();
+        ComposeDraft sentDraft;
         InboxCursor lastCursor;
         public SessionSnapshot session() { return session; }
         public OperationHandle<StartupResult> start() {
@@ -606,6 +688,7 @@ class MailPresenterTest {
         }
         public OperationHandle<SendResult> send(UUID id, ComposeDraft draft) {
             submissions.add(id);
+            sentDraft = draft;
             Pending<SendResult> pending = new Pending<>(session.version()); sends.add(pending); return pending;
         }
         public CompletionStage<OperationResult<Void>> closeAsync() {

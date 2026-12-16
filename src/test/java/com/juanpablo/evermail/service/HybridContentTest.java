@@ -17,10 +17,10 @@ class HybridContentTest extends BackendFixture {
         String cipher = security.encrypt(old, keys.read(account.getKeyRef()), new CryptoContext(account.getId(), id, "body:hybrid-v1"));
         transactions.write(c -> { Sql.update(c, "UPDATE mail SET body_cipher=?,body_format=1 WHERE id_mail=?", cipher, id); return null; });
         gateway.remoteContent = new RemoteMailContent("Styled", "<style>p{color:red}</style><p>Styled</p>", false, List.of());
-        var service = new InboxService(gateway, mails, coordinator, () -> true);
-        assertTrue(mails.readContent(account.getId(), id).isLegacyImageReferences());
+        var service = new InboxService(gateway, mails, coordinator);
+        assertTrue(mails.readContent(account.getId(), id).missingResources());
         var result = service.loadContent(account.getId(), id, budget());
-        assertFalse(result.isLegacyImageReferences());
+        assertFalse(result.missingResources());
         assertTrue(result.getHtml().contains("<style>"));
         service.loadContent(account.getId(), id, budget());
         assertEquals(1, gateway.inboxRequests.get());
@@ -31,15 +31,15 @@ class HybridContentTest extends BackendFixture {
         String oldJson = "{\"plainText\":\"Old readable text\",\"html\":\"<p>Old readable text</p>\",\"blockedRemoteImages\":true}";
         String cipher = security.encrypt(oldJson, keys.read(account.getKeyRef()), new CryptoContext(account.getId(), id, "body:hybrid-v1"));
         transactions.write(c -> { Sql.update(c, "UPDATE mail SET body_cipher=?,body_format=1 WHERE id_mail=?", cipher, id); return null; });
-        var service = new InboxService(gateway, mails, coordinator, () -> true);
-        assertTrue(mails.readContent(account.getId(), id).isLegacyImageReferences());
+        var service = new InboxService(gateway, mails, coordinator);
+        assertTrue(mails.readContent(account.getId(), id).missingResources());
         gateway.failContent = true;
         assertEquals("Old readable text", service.loadContent(account.getId(), id, budget()).getPlainText());
-        assertTrue(mails.readContent(account.getId(), id).isLegacyImageReferences());
+        assertTrue(mails.readContent(account.getId(), id).missingResources());
         gateway.failContent = false;
         gateway.remoteContent = new RemoteMailContent("New text", "<img data-evermail-image='https://example.com/image.png'>", true, List.of());
         var upgraded = service.loadContent(account.getId(), id, budget());
-        assertFalse(upgraded.isLegacyImageReferences());
+        assertFalse(upgraded.missingResources());
         assertTrue(upgraded.getHtml().contains("data-evermail-image"));
         int requests = gateway.inboxRequests.get();
         service.loadContent(account.getId(), id, budget());
@@ -82,14 +82,14 @@ class HybridContentTest extends BackendFixture {
         assertEquals(cipher, transactions.read(c -> Sql.one(c, "SELECT body_cipher FROM mail WHERE id_mail=?", r -> r.getString(1), id)));
         InboxService service = new InboxService(gateway, mails, coordinator);
         var old = service.loadContent(account.getId(), id, budget());
-        assertTrue(old.isLegacyTextOnly()); assertEquals("Old text", old.getPlainText());
+        assertTrue(old.canRestoreFormatting()); assertEquals("Old text", old.getPlainText());
         assertEquals(0, gateway.inboxRequests.get());
         gateway.failContent = true;
         assertThrows(MailFetchException.class, () -> service.reloadContent(account.getId(), id, budget()));
         assertEquals("Old text", mails.readContent(account.getId(), id).getPlainText());
         gateway.failContent = false;
         gateway.remoteContent = new RemoteMailContent("New text", "<b>New text</b>", false, List.of());
-        assertFalse(service.reloadContent(account.getId(), id, budget()).isLegacyTextOnly());
+        assertFalse(service.reloadContent(account.getId(), id, budget()).canRestoreFormatting());
         assertEquals("<b>New text</b>", mails.readContent(account.getId(), id).getHtml());
     }
 
@@ -98,6 +98,6 @@ class HybridContentTest extends BackendFixture {
         UUID id = transactions.read(c -> Sql.one(c, "SELECT id_mail FROM mail WHERE direction='SENT'", r -> UUID.fromString(r.getString(1))));
         MailContent content = mails.readContent(account.getId(), id);
         assertEquals("Private body", content.getPlainText());
-        assertNull(content.getHtml()); assertFalse(content.isLegacyTextOnly());
+        assertNull(content.getHtml()); assertFalse(content.canRestoreFormatting());
     }
 }

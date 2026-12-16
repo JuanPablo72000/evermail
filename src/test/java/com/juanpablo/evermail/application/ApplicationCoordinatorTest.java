@@ -199,6 +199,24 @@ class ApplicationCoordinatorTest {
         assertNotNull(actual.get());
     }
 
+    @Test void slowLogoResolutionDoesNotHoldTheReaderWorker() throws Exception {
+        ready();
+        CountDownLatch entered = gate(), release = gate();
+        var logos = coordinator.logos(Duration.ofSeconds(10), deadline -> {
+            entered.countDown();
+            awaitIgnoringInterrupts(release);
+            return "logo";
+        });
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        try {
+            assertEquals("reader", result(coordinator.present(Duration.ofSeconds(1), deadline -> "reader")).value());
+            assertFalse(logos.result().toCompletableFuture().isDone());
+        } finally {
+            release.countDown();
+        }
+        assertTrue(result(logos).succeeded());
+    }
+
     @Test void authorizationFailurePreservesLocalSessionForCachedReading() throws Exception {
         ready();
         OperationResult<Void> failure = result(coordinator.submit(Duration.ofSeconds(1), (b, a, d) -> {
@@ -325,7 +343,7 @@ class ApplicationCoordinatorTest {
                     entered.countDown();
                     try { awaitIgnoringInterrupts(release); } catch (Exception e) { throw new RuntimeException(e); }
                 } else finished.countDown();
-                return new MailContent(id, "body", null, false, false, List.of());
+                return new MailContent(id, "body", null, false, List.of());
             }
         };
         MailHeader one = prefetchHeader(first), two = prefetchHeader(second);

@@ -26,10 +26,11 @@ public final class ReadTimings {
         }
         int samples = 0;
         boolean failed = false;
-        try (BackendContext backend = BackendContext.create()) {
-            var gateway = new TimedGateway(new MailSessionProvider(backend.getAuth(), backend.getAccounts()));
+        try (BackendContext backend = BackendContext.create();
+             var sessions = new MailSessionProvider(backend.getAuth(), backend.getAccounts());
+             var presentation = new MailPresentationService()) {
+            var gateway = new TimedGateway(sessions);
             var inbox = new InboxService(gateway, backend.getMails(), new AccountCoordinator());
-            var presentation = new MailPresentationService();
             for (var account : backend.getAccounts().list()) {
                 // Only inspect headers already in the local first page; never erase cached bodies.
                 for (var header : inbox.readCached(account.getId(), null).getItems()) {
@@ -58,7 +59,7 @@ public final class ReadTimings {
         long start = System.nanoTime();
         var content = inbox.loadContent(account, mail, deadline);
         long loaded = System.nanoTime();
-        presentation.prepareWithoutImages(content, deadline);
+        presentation.prepareInitial(content, deadline);
         long readable = System.nanoTime();
         duration(label + "_READABLE_BACKEND", readable - start);
         System.out.println(label + "_READABLE_WITHIN_5S=" + (readable - start <= 5_000_000_000L));

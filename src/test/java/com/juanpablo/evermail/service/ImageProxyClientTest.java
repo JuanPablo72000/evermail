@@ -24,7 +24,7 @@ class ImageProxyClientTest {
         var proxy = new ImageProxyClient(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/image"), "test-key");
         try (var service = new MailPresentationService(proxy)) {
             var message = new MailContent(UUID.randomUUID(), "Texto disponible",
-                    "<p>Texto disponible</p><img src='https://origin.invalid/picture'>", true, false, List.of());
+                    "<p>Texto disponible</p><img src='https://origin.invalid/picture'>", true, List.of());
             var result = service.prepare(message, budget());
             assertTrue(result.isProxyDenied());
             assertTrue(result.getContent().isBlockedRemoteImages());
@@ -56,7 +56,7 @@ class ImageProxyClientTest {
         try (var service = new MailPresentationService(new ImageProxyClient(
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "test"))) {
             var content = new MailContent(UUID.randomUUID(), "Body",
-                    "<img src='https://origin.invalid/slow'><img src='https://origin.invalid/fast'>", true, false, List.of());
+                    "<img src='https://origin.invalid/slow'><img src='https://origin.invalid/fast'>", true, List.of());
             var result = caller.submit(() -> service.prepare(content, Deadline.after(Duration.ofSeconds(10)), partial -> {
                 if (org.jsoup.Jsoup.parse(partial.getDocument()).select("img[src^=data:image/]").size() == 1) progress.countDown();
             }));
@@ -95,7 +95,7 @@ class ImageProxyClientTest {
             var stored = HtmlMail.sanitize("<p>Hello</p><img src='https://origin.invalid/picture'><img src='https://origin.invalid/picture'>",
                     cid -> null, null, true, budget());
             assertFalse(stored.html().contains(" src="));
-            var content = new MailContent(UUID.randomUUID(), "Hello", stored.html(), true, false, List.of());
+            var content = new MailContent(UUID.randomUUID(), "Hello", stored.html(), true, List.of());
             var service = new MailPresentationService(client);
             var early = service.prepareWithoutImages(content, budget());
             assertEquals(0, calls.get());
@@ -133,7 +133,7 @@ class ImageProxyClientTest {
             var client = new ImageProxyClient(URI.create("http://127.0.0.1:" + server.getAddress().getPort()), "test");
             String html = "<p>Readable</p><img src='https://origin.invalid/1'><img src='https://origin.invalid/2'>"
                     + "<img src='https://origin.invalid/3'><img src='https://origin.invalid/1'>";
-            var content = new MailContent(UUID.randomUUID(), "Readable", html, true, false, List.of());
+            var content = new MailContent(UUID.randomUUID(), "Readable", html, true, List.of());
             var service = new MailPresentationService(client);
             assertTrue(service.prepareWithoutImages(content, budget()).getDocument().contains("Readable"));
             assertEquals(0, calls.get());
@@ -171,7 +171,7 @@ class ImageProxyClientTest {
         var client = new ImageProxyClient(new EnvConfig(name -> null));
         assertFalse(client.configured());
         assertFalse(new ImageProxyClient(new EnvConfig(name -> name.equals("IMAGE_PROXY_URL") ? "http://insecure.invalid" : "key")).configured());
-        var content = new MailContent(UUID.randomUUID(), "Hello", "<p>Hello</p><img src='https://origin.invalid/picture'>", true, false, List.of());
+        var content = new MailContent(UUID.randomUUID(), "Hello", "<p>Hello</p><img src='https://origin.invalid/picture'>", true, List.of());
         var result = new MailPresentationService(client).prepare(content, budget());
         assertTrue(result.getDocument().contains("Hello"));
         assertTrue(result.getContent().isBlockedRemoteImages());

@@ -109,8 +109,8 @@ public final class MailReaderPane extends BorderPane implements AutoCloseable {
                     + content.getRecipients().stream().map(Recipient::getEmail).collect(java.util.stream.Collectors.joining(", ")));
             formatted.setDisable(presentation.getDocument() == null);
             plain.setDisable(false);
-            upgrade.setDisable(!content.isLegacyTextOnly());
-            status.setText(content.isLegacyTextOnly() ? "Copia antigua en texto. Recuperar formato requiere conexión y autorización."
+            upgrade.setDisable(!content.canRestoreFormatting());
+            status.setText(content.canRestoreFormatting() ? "Copia antigua en texto. Recuperar formato requiere conexión y autorización."
                     : content.isBlockedRemoteImages() ? "Algunas imágenes no están disponibles. Comprueba la conexión y la configuración del proxy." : "");
             if (presentation.getDocument() == null) showPlain();
             else renderHtml(deadline);
@@ -170,7 +170,7 @@ public final class MailReaderPane extends BorderPane implements AutoCloseable {
             generation++;
             if (pending != null) pending.cancel(true);
             showPlain(); status.setText(message); retry.setDisable(false);
-            upgrade.setDisable(presentation == null || !presentation.getContent().isLegacyTextOnly());
+            upgrade.setDisable(presentation == null || !presentation.getContent().canRestoreFormatting());
         });
         timeout.playFromStart();
     }
@@ -178,7 +178,7 @@ public final class MailReaderPane extends BorderPane implements AutoCloseable {
     private void fail(long token, String message) {
         if (token != generation) return;
         showPlain(); status.setText(message); retry.setDisable(false);
-        upgrade.setDisable(presentation == null || !presentation.getContent().isLegacyTextOnly());
+        upgrade.setDisable(presentation == null || !presentation.getContent().canRestoreFormatting());
     }
 
     private void submit(Task<?> task, long token) {

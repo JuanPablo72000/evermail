@@ -30,6 +30,9 @@ public final class AvatarService {
         if (account.getProvider() != OAuthProvider.GOOGLE) return AvatarPhoto.empty(AvatarPhoto.Status.ABSENT);
         String address = AvatarPhoto.address(sender);
         if (!address.contains("@") || address.length() > 320) return AvatarPhoto.empty(AvatarPhoto.Status.ABSENT);
+        boolean ownProfile = address.equals(AvatarPhoto.address(account.getEmail()));
+        // Keep profile results separate from prior contact cache entries for this address.
+        if (ownProfile) address = "google-profile";
         Cached known = cache.get(address);
         if (known != null && clock.instant().isBefore(known.expires)) return known.photo;
         AvatarPhoto photo;
@@ -39,7 +42,7 @@ public final class AvatarService {
         if (!online) return AvatarPhoto.empty(AvatarPhoto.Status.UNAVAILABLE);
         try (var reservation = repository.reserve(address)) {
             String token = auth.ensureCredentials(accountId, deadline).getAccessToken();
-            photo = people.lookup(token, address, deadline);
+            photo = ownProfile ? people.profile(token, deadline) : people.lookup(token, address, deadline);
             deadline.check();
             if (photo.status() == AvatarPhoto.Status.AVAILABLE || photo.status() == AvatarPhoto.Status.ABSENT) {
                 try { repository.save(accountId, address, photo, clock.instant(), reservation); }

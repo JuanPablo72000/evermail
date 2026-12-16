@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Compiler = 'ISCC.exe',
-    [string]$PublicOAuthFile,
+    [string]$PublicOAuthFile = (Join-Path $PSScriptRoot '..\..\.env'),
     [switch]$Offline
 )
 
@@ -22,7 +22,7 @@ if (-not ($jdkRelease -match '^OS_ARCH="(?:amd64|x86_64)"$')) { throw 'Usa un JD
 $compilerCommand = Get-Command $Compiler -CommandType Application
 $registration = [ordered]@{}
 $desktopFields = @('GOOGLE_CLIENT_ID','GOOGLE_REDIRECT_PORT',
-                   'MICROSOFT_CLIENT_ID','MICROSOFT_REDIRECT_PORT')
+                   'MICROSOFT_CLIENT_ID','MICROSOFT_REDIRECT_PORT','IMAGE_PROXY_URL')
 if ($PublicOAuthFile) {
     $oauthSource = (Resolve-Path -LiteralPath $PublicOAuthFile).Path
     foreach ($line in [IO.File]::ReadLines($oauthSource)) {
@@ -33,6 +33,14 @@ if ($PublicOAuthFile) {
         }
     }
 }
+if (-not $registration.GOOGLE_CLIENT_ID -or -not $registration.MICROSOFT_CLIENT_ID) {
+    throw 'Faltan los identificadores públicos OAuth de escritorio.'
+}
+$expectedProxy = 'https://evermail-images-juanp-hjeyfehagffreba3.mexicocentral-01.azurewebsites.net/api/image'
+if ($registration.IMAGE_PROXY_URL -cne $expectedProxy) {
+    throw 'La URL debe coincidir con el proxy HTTPS autorizado, sin parámetros ni claves.'
+}
+$registration['PROXY_AUTH'] = 'oidc'
 if ($registration.GOOGLE_CLIENT_ID -and $registration.GOOGLE_CLIENT_ID -notmatch '^[a-z0-9_-]+\.apps\.googleusercontent\.com$') {
     throw 'El ID de Google debe ser de tipo Desktop app.'
 }
@@ -84,21 +92,50 @@ try {
         $imageModules = Join-Path $imageDir 'Evermail\app\mods'
         # Install updates over the same filename so JPMS cannot see two Evermail modules.
         Rename-Item -LiteralPath (Join-Path $imageModules $appJar[0].Name) -NewName 'evermail.jar'
-        # Generate this file only from public IDs and loopback ports, even if given a full .env.
+        # Generate this file only from public IDs, loopback ports and the pinned HTTPS endpoint, even if given a full .env.
         $metadata = @($registration.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
         Set-Content -LiteralPath (Join-Path $imageDir 'Evermail\app\desktop-oauth.properties') -Encoding Ascii -Value ($metadata -join "`n")
 
+        # Reject operator settings accidentally pasted into the development template.
+        foreach ($line in [IO.File]::ReadLines((Join-Path $repo '.env.example'))) {
+            if ($line -match '^\s*(?:#|$)' -or $line -ceq "IMAGE_PROXY_URL=$expectedProxy" -or
+                    $line -match '^[A-Z_]+=$' -or $line -match '^MICROSOFT_REDIRECT_PORT=[0-9]{4,5}$') { continue }
+            throw 'La plantilla .env.example contiene valores inesperados. No se incluirá en el instalador.'
+        }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $appArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $imageModules 'evermail.jar'))
+        try {
+            foreach ($entry in $appArchive.Entries) {
+                if ($entry.Name -in @('.env','.env.local','provider-settings.dat','local.settings.json','evermail.db')) {
+                    throw 'El JAR contiene archivos privados.'
+                }
+            }
+        } finally { $appArchive.Dispose() }
+        $unexpected = Get-ChildItem -LiteralPath (Join-Path $imageDir 'Evermail') -Recurse -Force -File |
+            Where-Object { $_.Name -in @('.env','provider-settings.dat','local.settings.json','evermail.db') }
+        if ($unexpected) { throw 'La imagen contiene archivos privados.' }
         $packagedJava = Join-Path $imageDir 'Evermail\runtime\bin\java.exe'
         & $packagedJava --module-path $imageModules `
             --add-modules com.juanpablo.evermail --validate-modules
         if ($LASTEXITCODE -ne 0) { throw 'El runtime empaquetado no puede resolver los módulos de Evermail.' }
+
+        $probe = Join-Path $staging 'probe'
+        & (Join-Path $env:JAVA_HOME 'bin\javac.exe') --release 21 -proc:none -classpath (Join-Path $imageModules '*') `
+            -d $probe (Join-Path $PSScriptRoot 'VerifyPublicProfile.java')
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar la prueba de instalación.' }
+        & $packagedJava --module-path $imageModules --patch-module "com.juanpablo.evermail=$probe" `
+            --module 'com.juanpablo.evermail/com.juanpablo.evermail.config.VerifyPublicProfile' $staging $expectedProxy
+        if ($LASTEXITCODE -ne 0) { throw 'Falló la prueba del perfil limpio o la desinstalación.' }
 
         & $compilerCommand.Source "/DAppVersion=$version" "/DAppImage=$imageDir\Evermail" `
             "/O$staging" (Join-Path $PSScriptRoot 'Evermail.iss')
         if ($LASTEXITCODE -ne 0) { throw 'Inno Setup no pudo generar el instalador.' }
         $filename = "Evermail-$version-windows-x64.exe"
         New-Item -ItemType Directory -Path $output -Force | Out-Null
-        Move-Item -LiteralPath (Join-Path $staging $filename) -Destination (Join-Path $output $filename) -Force
+        if (Test-Path -LiteralPath (Join-Path $output $filename)) {
+            throw 'Ya existe un instalador para esa versión. Usa una versión nueva para conservarlo.'
+        }
+        Move-Item -LiteralPath (Join-Path $staging $filename) -Destination (Join-Path $output $filename)
         Get-Item -LiteralPath (Join-Path $output $filename)
     } finally {
         $actualStaging = (Resolve-Path -LiteralPath $staging).Path

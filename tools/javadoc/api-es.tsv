@@ -287,3 +287,57 @@ the decoded content, or null when the header exists and the body is absent	el co
 the delivery state known after this attempt, including uncertain outcomes	el estado de entrega conocido tras el intento, incluidos los resultados inciertos
 the enum constant with the specified name	la constante de la enumeración con el nombre indicado
 the value of the	el valor del componente
+To prepare a message for the reader, use the current account, selected message and deadline on the account worker.	Para preparar un mensaje para el lector, usa la cuenta activa, el identificador del mensaje seleccionado y el plazo de la operación en el hilo de la cuenta.
+Searches the selected folder and preserves its pagination cursor.	Busca en la carpeta seleccionada y conserva su cursor de paginación.
+An offline search reads cached headers.	Sin conexión, la búsqueda consulta los encabezados en caché.
+A provider connection or fetch failure can also fall back to those headers within the remaining time.	Si falla la conexión o la consulta al proveedor, la búsqueda puede usar esos encabezados durante el tiempo restante.
+- nonblank search text	- texto de búsqueda con al menos un carácter distinto de espacio
+- whether to try the provider before searching locally	- indica si se debe consultar primero al proveedor
+- shared time budget for both searches	- plazo compartido por ambas búsquedas
+matching headers with their source and truncation status	los encabezados coincidentes, su origen y un indicador de si quedaron más coincidencias
+- if the query is invalid or the search cannot complete	- si la consulta es inválida o la búsqueda no puede completarse
+Bounded search results in descending mailbox order.	Resultados de búsqueda limitados, del mensaje más reciente al más antiguo.
+- matching headers for the selected folder	- encabezados coincidentes en la carpeta seleccionada
+- whether the results came from the local cache	- indica si los resultados proceden de la caché local
+- whether more matches were found than were returned	- indica si se encontraron más coincidencias de las que se devolvieron
+An authenticated From domain whose default BIMI record can be checked by the proxy.	Dominio autenticado del campo From cuyo registro BIMI predeterminado puede consultar el proxy.
+Artwork associated with one message after checking its receiving provider's authentication result.	Imagen asociada al mensaje tras comprobar el resultado de autenticación del proveedor que lo recibió.
+Bounded, static artwork for a single message with receiver-validated BIMI.	Imagen estática de tamaño limitado para un mensaje cuyo indicador BIMI validó el proveedor receptor.
+Centers the folder label in the free part of its row after laying out the search controls.	Centra el nombre de la carpeta en el espacio que dejan libre los controles de búsqueda.
+Checks Gmail's receipt before using an embedded indicator or looking up BIMI for the From domain.	Comprueba la información de recepción de Gmail antes de usar un indicador incrustado o consultar BIMI para el dominio del campo From.
+Coordinates Windows setup with the process that owns the local mail data.	Coordina la instalación en Windows con el proceso que gestiona los datos locales de correo.
+Explicitly purges regenerable Inbox, Drafts and avatar data.	Elimina los datos regenerables de Entrada, Borradores y las fotos de remitentes cuando se solicita la limpieza.
+Retains accounts, Sent and outbox.	Conserva las cuentas, los mensajes enviados y los registros de envío.
+Gmail message received over the account's existing verified IMAPS connection.	Mensaje de Gmail recibido por la conexión IMAPS ya verificada de la cuenta.
+Handles either the uninstaller's purge request or an operator's local settings import.	Atiende la solicitud de limpieza del desinstalador o la importación de ajustes locales solicitada por el operador.
+Paint only normalized paths.	Dibuja únicamente trazados normalizados.
+The original SVG document never reaches JavaFX or WebView.	El documento SVG original queda fuera de JavaFX y del visor web.
+Protects an exact copy of the supplied dotenv file using the current Windows user.	Protege una copia exacta del archivo dotenv suministrado con las credenciales del usuario actual de Windows.
+Read a small group of optional UI headers under one SQLite read transaction.	Lee un grupo reducido de encabezados opcionales para la interfaz en una sola transacción de lectura de SQLite.
+Reads only the selected headers of an existing, verified Gmail connection.	Lee los encabezados seleccionados de una conexión a Gmail ya verificada.
+Reads the packaged desktop registration and Windows-user-only overrides.	Lee el registro de la aplicación de escritorio incluido en el paquete y los ajustes específicos del usuario de Windows.
+Scans cached, decrypted headers in batches.	Busca por lotes en los encabezados de la caché tras descifrarlos.
+Search terms and indexes are kept out of SQLite.	Los términos de búsqueda y sus índices se mantienen fuera de SQLite.
+Stores sparse matches so the reader can open them, without claiming coverage of the intervening messages.	Guarda las coincidencias para que el lector pueda abrirlas y mantiene intacta la cobertura de paginación entre ellas.
+The configured proxy checked the DNS assertion and transport.	El proxy configurado ya verificó la declaración DNS y el transporte.
+Validate the image again here.	La imagen se valida de nuevo en este punto.
+Used by the presentation worker.	Lo utiliza el hilo de presentación.
+Only authenticated From domains reach the configured proxy.	El proxy configurado recibe únicamente dominios autenticados del campo From.
+Manages optional recipients and the outgoing attachment strip.	Gestiona los destinatarios opcionales y la zona de adjuntos del editor.
+The full attachment area accepts files dragged from the desktop while the draft is editable.	Toda la zona de adjuntos admite archivos arrastrados desde el escritorio mientras el borrador está editable.
+The file picker and the drop target both add files to the same draft.	El selector y la zona de arrastre añaden archivos al mismo borrador.
+Connects the file picker, drop target and remove buttons to the draft actions.	Conecta el selector, la zona de arrastre y los botones para quitar archivos con las acciones del borrador.
+adds a batch and reports whether the draft accepted it	añade una selección e indica si el borrador la aceptó
+removes one selected path from the draft	quita una ruta seleccionada del borrador
+Shows the current attachment selection and enables adding or removing files when editing is allowed.	Muestra los archivos seleccionados y permite añadirlos o quitarlos mientras el borrador está editable.
+the paths currently selected in the draft	las rutas seleccionadas en el borrador
+whether the draft can be edited	indica si se puede editar el borrador
+Adds paths from the file picker or the drop target to the editable draft.	Añade al borrador editable las rutas del selector de archivos o de la zona de arrastre.
+Repeated paths share a single card and the count limit applies to the whole selection.	Las rutas repetidas comparten una tarjeta y el límite de cantidad se aplica a toda la selección.
+the files selected by the user	los archivos seleccionados por el usuario
+whether the draft accepted the selection	indica si el borrador aceptó la selección
+Reads the selected files before opening SMTP and records an encrypted fingerprint for retry validation.	Lee los archivos seleccionados antes de abrir SMTP y guarda una huella cifrada para comprobar los reintentos.
+Carries the account and a stable submission ID for the current message, along with its selected file paths.	Transporta la cuenta, el identificador estable del envío y las rutas seleccionadas para el mensaje.
+Maps the filename extension to a MIME type and a packaged file icon.	Asocia la extensión del archivo con un tipo MIME y un icono incluido en la aplicación.
+The bytes and filename captured before SMTP, independent of later changes to the source file.	Bytes y nombre capturados antes de SMTP, independientes de cambios posteriores en el archivo de origen.
+Keeps blind recipients in the SMTP envelope and builds the outgoing MIME body.	Conserva los destinatarios de CCO en el sobre SMTP y construye el cuerpo MIME saliente.

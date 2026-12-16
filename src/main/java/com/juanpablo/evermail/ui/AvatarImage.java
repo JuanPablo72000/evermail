@@ -24,7 +24,17 @@ final class AvatarImage {
     }
 
     static void show(Label label, String name, AvatarPhoto photo) {
-        String explanation = photo == null ? null : switch (photo.status()) {
+        show(label, name, photo, false);
+    }
+
+    static void showAccount(Label label, String name, AvatarPhoto photo) {
+        show(label, name, photo, true);
+    }
+
+    private static void show(Label label, String name, AvatarPhoto photo, boolean account) {
+        String explanation = photo == null ? null : account
+                ? (photo.status() == AvatarPhoto.Status.AVAILABLE ? "Foto de tu cuenta de Google" : null)
+                : switch (photo.status()) {
             case AVAILABLE -> "Foto del remitente";
             case ABSENT -> "Google no ofrece una foto para esta dirección en tus contactos.";
             case PERMISSION_REQUIRED -> "Vuelve a autorizar el acceso a tus contactos para mostrar las fotos disponibles.";

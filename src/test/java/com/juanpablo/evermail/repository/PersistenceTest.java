@@ -9,12 +9,22 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PersistenceTest extends BackendFixture {
+    @Test void singleRowQueryDoesNotMaterializeTheRestOfTheResult() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        int first = transactions.read(c -> Sql.one(c, "SELECT 1 UNION ALL SELECT 2", row -> {
+            calls.incrementAndGet();
+            return row.getInt(1);
+        }));
+        assertEquals(1, first);
+        assertEquals(1, calls.get());
+    }
+
     @Test
     void freshDatabaseIsInitializedAndMigrationIsRepeatable() throws Exception {
         new DatabaseMigrator(transactions).migrate();
         assertEquals(1, count("account"));
         assertEquals(0, count("mail"));
-        assertEquals(5, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", rs -> rs.getInt(1))));
+        assertEquals(7, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", rs -> rs.getInt(1))));
     }
 
     @Test
@@ -67,10 +77,13 @@ class PersistenceTest extends BackendFixture {
     void bodyIsEncryptedAndObjectsRemainPlainAfterFailure() throws Exception {
         mails.saveInboxPage(account.getId(), page(1, 1, 1, false));
         UUID id = mails.readInbox(account.getId(), null, 50).getItems().getFirst().getId();
-        RemoteMailContent content = new RemoteMailContent("TOP SECRET", List.of());
+        var file = new MailAttachment("/1", "private.pdf");
+        RemoteMailContent content = new RemoteMailContent("TOP SECRET", null, false, List.of(), List.of(file));
         mails.saveContent(account.getId(), id, content);
         String cipher = transactions.read(c -> Sql.one(c, "SELECT body_cipher FROM mail WHERE id_mail=?", rs -> rs.getString(1), id));
         assertFalse(cipher.contains("TOP SECRET"));
+        assertFalse(cipher.contains(file.name()));
+        assertEquals(List.of(file), mails.readContent(account.getId(), id).getAttachments());
         assertEquals("TOP SECRET", mails.readContent(account.getId(), id).getPlainText());
         transactions.write(c -> { Sql.update(c, "CREATE TRIGGER fail_body BEFORE UPDATE OF body_cipher ON mail BEGIN SELECT RAISE(ABORT,'test'); END"); return null; });
         assertThrows(DatabaseException.class, () -> mails.saveContent(account.getId(), id, content));

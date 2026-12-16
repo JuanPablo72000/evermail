@@ -18,11 +18,11 @@ public class BackendContext implements AutoCloseable {
     private final MailRepository mails;
     private final OutboxRepository outbox;
     private final AuthService auth;
+    private final ImageProxySessions imageSessions;
     private final AvatarService avatars;
     private final InboxService inbox;
     private final MailSendService sender;
     private final StartupService startup;
-    private final LegacyImporter legacy;
     private final MailGateway sessions;
 
     public BackendContext(Path database, KeyStoreService keys, OAuthGateway oauth, EnvConfig config) throws EvermailException {
@@ -46,6 +46,7 @@ public class BackendContext implements AutoCloseable {
         mails = new MailRepository(transactions, accounts, security, keys);
         outbox = new OutboxRepository(transactions, accounts, keys, security);
         auth = new AuthService(accounts, keys, oauth, config, coordinator, Clock.systemUTC());
+        imageSessions = new ImageProxySessions(config, auth);
         avatars = new AvatarService(auth, new AvatarRepository(transactions, accounts, security, keys));
         try {
             sessions = java.util.Objects.requireNonNull(gatewayFactory.apply(auth, accounts));
@@ -55,8 +56,7 @@ public class BackendContext implements AutoCloseable {
         }
         inbox = new InboxService(sessions, mails, coordinator);
         sender = new MailSendService(sessions, outbox, new ComposeService(), coordinator);
-        legacy = new LegacyImporter(transactions, accounts, security, keys);
-        startup = new StartupService(new DatabaseMigrator(transactions), legacy, accounts, auth, sender)
+        startup = new StartupService(new DatabaseMigrator(transactions, security, keys), accounts, auth, sender)
                 .protectMetadata(new MetadataMigration(transactions, security, keys));
     }
 
@@ -83,6 +83,7 @@ public class BackendContext implements AutoCloseable {
     @Override
     public void close() throws Exception {
         try {
+            imageSessions.clear();
             try { closeMailConnections(); }
             finally { transactions.close(); }
         } finally {

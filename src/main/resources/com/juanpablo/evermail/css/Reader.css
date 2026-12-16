@@ -4,8 +4,6 @@
 .reader-toolbar .button { -fx-font-size: 1.2em; -fx-min-height: 2.08333em; }
 .reader-toolbar .tool-button { -fx-border-color: transparent; -fx-text-fill: white; }
 .reader-toolbar .tool-button:hover { -fx-background-color: transparent; -fx-border-color: white; }
-.reader-toolbar .action-button { -fx-font-size: 0.9em; -fx-pref-width: 10.5em; -fx-min-height: 3.7222em; }
-.action-button .mail-icon { -fx-min-width: 2.77778em; -fx-pref-width: 2.77778em; -fx-max-width: 2.77778em; -fx-min-height: 2.77778em; -fx-pref-height: 2.77778em; -fx-max-height: 2.77778em; }
 .reader-sender { -fx-font-size: 1.8em; }
 .reader-meta { -fx-spacing: 0.8em; -fx-alignment: center-left; }
 .reader-meta .small, .reader-recipient { -fx-font-size: 1em; }
@@ -22,6 +20,5 @@
 .sample-table .label { -fx-padding: 0.35em 0.5em; -fx-border-color: #e8e1f2; -fx-border-width: 0.5; }
 .sample-table .table-heading { -fx-background-color: #ece5f9; -fx-text-fill: #46159b; -fx-font-weight: bold; }
 
-.reader-toolbar .action-button { -fx-pref-width: 9.55556em; -fx-padding: 0 0.2em; }
 #previousButton .mail-icon, #nextButton .mail-icon { -fx-min-width: 0.58333em; -fx-pref-width: 0.58333em; -fx-max-width: 0.58333em; }
 #formattedButton { -fx-padding: 0.25em 0.15em; }

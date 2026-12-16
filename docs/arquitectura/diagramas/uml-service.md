@@ -57,7 +57,6 @@ classDiagram
     BackendContext --> MailSendService
     BackendContext --> MailGateway
     StartupService --> DatabaseMigrator
-    StartupService --> LegacyImporter
     StartupService --> AccountRepository
     StartupService --> AuthService
     StartupService --> MailSendService

@@ -2,13 +2,14 @@ package com.juanpablo.evermail.model;
 
 import lombok.Value;
 import lombok.ToString;
-import java.time.Instant;
+
 import java.util.UUID;
 import java.util.List;
 
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class RemoteMailContent {
+    List<MailAttachment> attachments;
     String plainText;
     String html;
     boolean blockedRemoteImages;
@@ -19,6 +20,12 @@ public class RemoteMailContent {
     }
 
     public RemoteMailContent(String plainText, String html, boolean blockedRemoteImages, List<Recipient> recipients) {
+        this(plainText, html, blockedRemoteImages, recipients, List.of());
+    }
+
+    public RemoteMailContent(String plainText, String html, boolean blockedRemoteImages, List<Recipient> recipients,
+                       List<MailAttachment> attachments) {
+        this.attachments = List.copyOf(attachments);
         this.plainText = plainText;
         this.html = html;
         this.blockedRemoteImages = blockedRemoteImages;

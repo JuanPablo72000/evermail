@@ -34,6 +34,14 @@ public final class InstalledConfiguration {
             // An older app image may only have settings supplied by its operator.
         }
 
+        // Public desktop builds never import a profile, environment override or operator secret.
+        if ("oidc".equals(defaults.getProperty("PROXY_AUTH"))) {
+            return name -> switch (name) {
+                case "GOOGLE_CLIENT_ID", "GOOGLE_REDIRECT_PORT", "MICROSOFT_CLIENT_ID",
+                        "MICROSOFT_REDIRECT_PORT", "IMAGE_PROXY_URL" -> defaults.getProperty(name);
+                default -> null;
+            };
+        }
         Path file = profile.resolve(FILE_NAME);
         Properties overrides;
         try {

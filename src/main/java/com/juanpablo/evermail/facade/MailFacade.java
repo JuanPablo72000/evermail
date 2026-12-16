@@ -90,7 +90,9 @@ public class MailFacade {
                 deadline.check();
                 MailContent content = reload ? inbox.reloadContent(accountId, mailId, deadline)
                         : inbox.loadContent(accountId, mailId, deadline);
-                return new MailPresentationService().prepare(content, deadline);
+                try (var presentation = new MailPresentationService()) {
+                    return presentation.prepare(content, deadline);
+                }
             }
         };
     }

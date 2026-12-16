@@ -26,7 +26,12 @@ public interface PresentationBackend {
     default java.util.Optional<OperationHandle<java.util.Map<UUID, SenderLogo>>> bimi(java.util.List<UUID> mailIds) {
         return java.util.Optional.empty();
     }
+    default java.util.Optional<OperationHandle<java.util.Map<UUID, SenderLogo>>> bimi(java.util.List<UUID> mailIds,
+            java.util.function.Consumer<java.util.Map<UUID, SenderLogo>> progress) { return bimi(mailIds); }
     default void readerClosed(UUID mailId) { }
+    default OperationHandle<String> download(UUID mailId, MailAttachment file) {
+        throw new UnsupportedOperationException("Attachments unavailable");
+    }
     OperationHandle<MailPresentation> content(UUID mailId);
     /** Optional second stage; implementations without remote images need no extra operation. */
     default java.util.Optional<OperationHandle<MailPresentation>> images(MailContent content) {

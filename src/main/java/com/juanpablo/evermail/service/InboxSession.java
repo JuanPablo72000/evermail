@@ -15,6 +15,9 @@ public interface InboxSession extends AutoCloseable {
     default List<RemoteMessage> search(String query, int limit, Deadline deadline) throws EvermailException {
         throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Search is unavailable for this transport");
     }
+    default String download(RemoteMailId id, MailAttachment file, Deadline deadline) throws EvermailException {
+        throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Attachments unavailable");
+    }
     RemoteMailContent fetchContent(RemoteMailId id, Deadline deadline) throws EvermailException;
     default Map<RemoteMailId, SenderLogo> fetchBimi(Map<RemoteMailId, String> senders, Deadline deadline) throws EvermailException {
         return Map.of();

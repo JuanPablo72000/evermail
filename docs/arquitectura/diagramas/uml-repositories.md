@@ -47,10 +47,8 @@ classDiagram
     class DatabaseMigrator {
         +migrate() void
     }
-    class LegacyImporter {
-        +importAccounts() void
-        +listArchived(UUID accountId) List
-        +readArchivedBody(UUID accountId, int legacyMailId) String
+    class ArchiveMigration {
+        +convert(Deadline deadline) void
     }
     AccountRepository --> AccountDAO
     TransactionManager --> InboxCachePolicy
@@ -73,8 +71,8 @@ classDiagram
     OutboxRepository --> TransactionManager
     TransactionManager --> SqliteConnectionProvider
     DatabaseMigrator --> TransactionManager
-    LegacyImporter --> TransactionManager
-    LegacyImporter --> AccountRepository
+    DatabaseMigrator --> ArchiveMigration
+    ArchiveMigration --> TransactionManager
     AccountRepository --> SecurityUtil
     MailRepository --> SecurityUtil
     OutboxRepository --> SecurityUtil
@@ -93,6 +91,6 @@ Los repositorios enlazan cuenta, objetos Java, cifrado y SQL. `AccountRepository
 
 `OutboxRepository.prepare` comprueba que un `submissionId` repetido tenga el mismo contenido. `claim` compara PENDING con SENDING en SQL. `commitSent` registra SENT y RECORDED juntos, recifrando previamente para el identificador del correo. `recoverable` devuelve filas de `OutboxDAO`, no mensajes descifrados. Véase [envío y recuperación](../envio-y-recuperacion.md).
 
-`DatabaseMigrator` mantiene el esquema en versión 5. `MetadataMigration` cifra por registro los metadatos pendientes durante el arranque. `LegacyImporter` conserva acceso a archivos de correo antiguos en tablas `legacy_*`; no inventa UID para introducirlos en la bandeja actual. Véase [persistencia y seguridad](../persistencia-y-seguridad.md).
+`DatabaseMigrator` mantiene el esquema en versión 7. `MetadataMigration` cifra por registro los metadatos pendientes durante el arranque. `MailRepository` consulta los mensajes sin UID en `archived_mail`. Véase [persistencia y seguridad](../persistencia-y-seguridad.md).
 
 Fuente: [paquete repository](../../../src/main/java/com/juanpablo/evermail/repository).

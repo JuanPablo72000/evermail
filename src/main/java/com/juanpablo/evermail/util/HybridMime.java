@@ -3,6 +3,7 @@ package com.juanpablo.evermail.util;
 import com.juanpablo.evermail.config.*;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.RemoteMailContent;
+import com.juanpablo.evermail.model.MailAttachment;
 import jakarta.mail.*;
 import jakarta.mail.internet.ContentType;
 import jakarta.mail.internet.MimePart;
@@ -17,26 +18,28 @@ public final class HybridMime {
     private record Body(String plain, String html) { }
     private final Deadline deadline;
     private final Map<String, Part> images = new HashMap<>();
+    private final List<MailAttachment> attachments = new ArrayList<>();
     private int parts, textBytes, imageBytes;
     private HybridMime(Deadline deadline) { this.deadline = deadline; }
 
     public static RemoteMailContent extract(Part message, Deadline deadline) throws EvermailException {
         try {
             HybridMime parser = new HybridMime(deadline);
-            Body body = parser.walk(message, 0);
+            Body body = parser.walk(message, 0, "");
             String plain = body.plain();
             if (plain == null) plain = body.html() == null ? "" : MimeUtil.htmlToText(body.html());
             HtmlMail.SafeBody safe = body.html() == null ? null : HtmlMail.sanitize(body.html(), parser::image, null, true, deadline);
             deadline.check();
             return new RemoteMailContent(plain, safe == null ? null : safe.html(), safe != null && safe.blockedRemoteImages(),
-                    message instanceof Message mail ? MimeUtil.extractRecipients(mail) : List.of());
+                    message instanceof Message mail ? MimeUtil.extractRecipients(mail) : List.of(), parser.attachments);
         } catch (EvermailException e) { throw e; }
         catch (Exception e) { throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Cannot decode message body", e); }
     }
 
-    private Body walk(Part part, int depth) throws Exception {
+    private Body walk(Part part, int depth, String path) throws Exception {
         deadline.check();
         if (++parts > AppConstants.MAX_MIME_PARTS || depth > 30) throw new IOException("MIME structure exceeds limit");
+        collectAttachment(part, path);
         if (Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) return new Body(null, null);
         if (part.isMimeType("image/*") && contentId(part) != null) {
             images.putIfAbsent(normalizeCid(contentId(part)), part);
@@ -57,14 +60,14 @@ public final class HybridMime {
                 String id = contentId(multi.getBodyPart(i));
                 if (id != null && normalizeCid(start).equals(normalizeCid(id))) root = i;
             }
-            for (int i = 0; i < multi.getCount(); i++) if (i != root) collectImages(multi.getBodyPart(i), depth + 1);
-            return walk(multi.getBodyPart(root), depth + 1);
+            for (int i = 0; i < multi.getCount(); i++) if (i != root) collectImages(multi.getBodyPart(i), depth + 1, path + "/" + i);
+            return walk(multi.getBodyPart(root), depth + 1, path + "/" + root);
         }
         boolean alternative = part.isMimeType("multipart/alternative");
         String plain = null, html = null;
         List<Body> pieces = new ArrayList<>();
         for (int i = 0; i < multi.getCount(); i++) {
-            Body next = walk(multi.getBodyPart(i), depth + 1);
+            Body next = walk(multi.getBodyPart(i), depth + 1, path + "/" + i);
             if (alternative) {
                 if (next.plain() != null) plain = next.plain();
                 if (next.html() != null) html = next.html();
@@ -93,15 +96,21 @@ public final class HybridMime {
         return new String(bytes, encoding);
     }
 
-    private void collectImages(Part part, int depth) throws Exception {
+    private void collectAttachment(Part part, String path) {
+        MailAttachment attachment = AttachmentDownloads.describe(part, path);
+        if (attachment != null) attachments.add(attachment);
+    }
+
+    private void collectImages(Part part, int depth, String path) throws Exception {
         deadline.check();
         if (++parts > AppConstants.MAX_MIME_PARTS || depth > 30) throw new IOException("MIME structure exceeds limit");
+        collectAttachment(part, path);
         if (Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) return;
         if (part.isMimeType("image/*") && contentId(part) != null) images.putIfAbsent(normalizeCid(contentId(part)), part);
         else if (part.isMimeType("multipart/*")) {
             Multipart nested = (Multipart) part.getContent();
             if (nested.getCount() > AppConstants.MAX_MIME_PARTS) throw new IOException("Too many MIME parts");
-            for (int i = 0; i < nested.getCount(); i++) collectImages(nested.getBodyPart(i), depth + 1);
+            for (int i = 0; i < nested.getCount(); i++) collectImages(nested.getBodyPart(i), depth + 1, path + "/" + i);
         }
     }
 

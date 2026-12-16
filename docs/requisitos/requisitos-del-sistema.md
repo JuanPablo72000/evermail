@@ -68,18 +68,14 @@ configuración correspondiente del proveedor.
 
 Incluye acceso y cierre de sesión, restauración de sesión disponible, bandeja con
 caché y paginación, lectura en texto o HTML seguro, y envío de mensajes nuevos en
-texto plano. Enviados y Borradores consultan sus respectivas carpetas del proveedor.
+texto plano con adjuntos opcionales. Enviados y Borradores consultan sus respectivas carpetas del proveedor.
 La búsqueda por asunto, remitente y destinatario se realiza en la carpeta activa. Si el proveedor no está disponible, Evermail consulta los encabezados locales y señala el alcance de esos resultados.
 
 Quedan fuera: responder, reenviar, archivar, eliminar correo remoto, gestionar
 etiquetas, notas, calendario, gestión de varias cuentas simultáneas,
-edición de borradores remotos y envío o descarga de adjuntos. La existencia de clases o controles visuales
-relacionados no amplía el alcance. Las imágenes incrustadas admitidas por el lector
-no equivalen a una función de gestión de adjuntos.
+edición de borradores remotos y descarga de adjuntos distintos de PDF, JPEG, PNG, GIF o WebP.
 
-Los controles de funciones futuras presentes en el diseño deben conservarse sin
-acciones funcionales. El espacio de adjuntos se conserva vacío. Esta restricción
-respeta el contenido del diseño acordado; no exige implementar esas funciones.
+Los controles de funciones futuras presentes en el diseño deben conservarse deshabilitados.
 
 ## 4. Requisitos funcionales
 
@@ -145,16 +141,18 @@ Los recursos incompatibles se omiten
 o se representan de forma segura. Un mensaje que excede los límites admitidos
 produce un error recuperable, sin bloquear la aplicación.
 
-### RF-07 — Redactar y enviar texto plano
+### RF-07 — Redactar y enviar correo
 
 El sistema debe permitir redactar un correo nuevo con De, Para, CC, CCO, Asunto y
 Mensaje. De se obtiene de la cuenta activa; CC y CCO son opcionales.
 
 **Aceptación:** se comprueban los destinatarios antes de enviar; una dirección
-inválida impide el envío y genera un aviso. El mensaje se envía como texto plano.
+inválida impide el envío y genera un aviso. El cuerpo del mensaje se envía como texto plano.
 Durante el envío se evita una segunda solicitud desde el mismo formulario. El
 resultado distingue fallo, aceptación del proveedor y registro local completado.
 La política exacta de campos vacíos queda registrada en las decisiones abiertas.
+
+El usuario puede añadir archivos con **Adjuntar** o soltarlos en cualquier punto del rectángulo **Adjuntos**. La zona se resalta durante un arrastre válido. Cada archivo se muestra con un icono, su nombre y un botón para quitarlo. El envío conserva los nombres y el contenido original de hasta 20 archivos con un tamaño combinado de 15 MiB. El formulario acepta cambios en los adjuntos mientras el borrador está editable.
 
 ### RF-08 — Gestionar envíos con resultado incierto
 
@@ -197,7 +195,7 @@ reenvíos automáticos de mensajes inciertos.
 | RN-03 | Guardar un enviado localmente no acredita que el destinatario lo haya recibido; la aceptación SMTP no garantiza entrega final. |
 | RN-04 | Cerrar la aplicación no equivale a cerrar sesión: la persistencia necesaria para restaurar debe conservarse. |
 | RN-05 | La conservación de datos después de cerrar sesión es una propuesta futura, no la política vigente del MVP. |
-| RN-06 | Los botones futuros y el espacio de adjuntos conservan el contenido del diseño sin efectuar acciones de esas funciones. |
+| RN-06 | Los botones de funciones aplazadas permanecen deshabilitados. |
 
 ## 6. Requisitos no funcionales
 
@@ -255,7 +253,7 @@ de cada requisito ni sustituyen una matriz de casos individual.
 | RF-01, RF-02 | AuthServiceTest, StartupServiceTest, ApplicationCoordinatorTest | Autorización con ambos proveedores e integración visual |
 | RF-03, RF-04 | InboxServiceTest, MailPresenterTest, InboxFlowIntegrationTest | Bandeja y control Cargar más en la aplicación |
 | RF-05, RF-06 | HybridContentTest, HybridMimeTest, MailReaderPaneTest, InboxFlowIntegrationTest | Lectura integrada y muestras reales de ambos proveedores |
-| RF-07, RF-08 | MailSendServiceTest, MailPresenterTest, OutboxRestartIntegrationTest | Envíos reales controlados y presentación de sus estados |
+| RF-07, RF-08 | FxmlViewsTest, MailSendServiceTest, MailPresenterTest, OutboxRestartIntegrationTest | Tarjetas de adjuntos, tamaño y cantidad, conservación del contenido MIME y estados de envío |
 | RF-09, RN-02 | AuthServiceTest, SessionFlowIntegrationTest | Confirmación visual y recuperación visible ante fallo |
 | RF-10, RNF-03, RNF-05 | OperationErrorTest, MailPresenterTest, ApplicationCoordinatorTest | Interacción en JavaFX y avisos finales |
 | RNF-01, RNF-04, RNF-08 | PersistenceTest, MigrationTest, OsKeyStoreServiceTest y suite completa | Configuración y almacén real del entorno objetivo |

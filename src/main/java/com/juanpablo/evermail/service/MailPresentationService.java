@@ -36,21 +36,29 @@ public final class MailPresentationService implements AutoCloseable {
         }
     }
     /** Builds the first displayable body while keeping external image references inert. Embedded, validated MIME images may already be present. */
+    public MailPresentation prepareInitial(MailContent content, Deadline deadline) throws EvermailException {
+        deadline.check();
+        return content.getHtml() == null ? new MailPresentation(content, null)
+                : render(content, new DownloadedImages(Map.of(), false), deadline, false);
+    }
+
+    /** A local update may replace an existing DOM, even when the image bytes came from cache. */
     public MailPresentation prepareWithoutImages(MailContent content, Deadline deadline) throws EvermailException {
-        return prepare(content, deadline, false);
+        deadline.check();
+        return content.getHtml() == null ? new MailPresentation(content, null)
+                : render(content, new DownloadedImages(Map.of(), false), deadline, true);
     }
     public MailPresentation prepare(MailContent content, Deadline deadline) throws EvermailException {
-        return prepare(content, deadline, true);
+        return prepare(content, deadline, ignored -> {});
     }
     public MailPresentation prepare(MailContent content, Deadline deadline,
                                     java.util.function.Consumer<MailPresentation> progress) throws EvermailException {
-        return prepare(content, deadline, true, progress);
+        return prepare(content, deadline, progress, images.get());
     }
-    private MailPresentation prepare(MailContent content, Deadline deadline, boolean download) throws EvermailException {
-        return prepare(content, deadline, download, ignored -> {});
-    }
-    private MailPresentation prepare(MailContent content, Deadline deadline, boolean download,
-                                     java.util.function.Consumer<MailPresentation> progress) throws EvermailException {
+
+    public MailPresentation prepare(MailContent content, Deadline deadline,
+                                    java.util.function.Consumer<MailPresentation> progress,
+                                    ImageProxyClient authenticated) throws EvermailException {
         deadline.check();
         if (content.getHtml() == null) return new MailPresentation(content, null);
         try {
@@ -58,29 +66,31 @@ public final class MailPresentationService implements AutoCloseable {
             long budget = Math.min(15000, deadline.remainingMillis() - 1000L);
             Deadline imageDeadline = Deadline.after(java.time.Duration.ofMillis(Math.max(1, budget)));
             // Read the profile on the image worker after backend initialization, not when constructing the window.
-            ImageProxyClient proxy = download && budget > 0 ? images.get() : null;
+            ImageProxyClient proxy = budget > 0 ? authenticated : null;
             DownloadedImages downloaded = proxy != null && proxy.configured()
                     ? downloadImages(proxy, content.getHtml(), imageDeadline, deadline, partial -> {
-                        try { progress.accept(render(content, new DownloadedImages(partial, false), deadline)); }
+                        try { progress.accept(render(content, new DownloadedImages(partial, false), deadline, true)); }
                         catch (EvermailException failure) { throw new CompletionException(failure); }
                     }) : new DownloadedImages(Map.of(), false);
-            return render(content, downloaded, deadline);
+            return render(content, downloaded, deadline, true);
         } catch (EvermailException e) { throw e; }
         catch (Exception e) {
             throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Cannot prepare message for display", e);
         }
     }
 
-    private MailPresentation render(MailContent content, DownloadedImages downloaded, Deadline deadline) throws EvermailException {
+    private MailPresentation render(MailContent content, DownloadedImages downloaded, Deadline deadline, boolean patch) throws EvermailException {
         try {
             var safe = HtmlMail.sanitize(content.getHtml(), cid -> null,
                     downloaded.images()::get,
                     false, deadline);
             deadline.check();
-            var displayed = new MailContent(content.getMailId(), content.getPlainText(), content.getHtml(),
-                    safe.blockedRemoteImages() || (content.isBlockedRemoteImages() && content.isLegacyImageReferences()),
-                    content.isLegacyTextOnly(), content.getRecipients());
-            return new MailPresentation(displayed, HtmlMail.document(safe.html()), downloaded.proxyDenied());
+            boolean blocked = safe.blockedRemoteImages()
+                    || (content.isBlockedRemoteImages() && content.missingResources());
+            var displayed = content.withBlockedImages(blocked);
+            String document = HtmlMail.document(safe.html());
+            return patch ? new MailPresentation(displayed, document, downloaded.proxyDenied())
+                    : MailPresentation.initial(displayed, document);
         } catch (EvermailException e) { throw e; }
         catch (Exception e) {
             throw new MailFetchException(ErrorCode.IMAP_FETCH_FAILED, "Cannot prepare message for display", e);

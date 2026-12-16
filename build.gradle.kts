@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.juanpablo.evermail"
-version = "1.0.1"
+version = "1.0.2"
 
 repositories {
     mavenCentral()
@@ -87,9 +87,13 @@ tasks.javadoc {
     title = "Evermail ${project.version} — Java API"
     val toolsDir = layout.projectDirectory.dir("tools/javadoc")
     val figures = layout.projectDirectory.dir("docs/javadoc/figures")
+    val fonts = fileTree("src/main/resources/com/juanpablo/evermail/fonts") {
+        include("Inter-400.ttf", "Inter-600.ttf", "InriaSerif-400.ttf", "inter-OFL.txt", "inriaserif-OFL.txt")
+    }
     val launcher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
     inputs.dir(toolsDir)
     inputs.dir(figures)
+    inputs.files(fonts).withPropertyName("referenceFonts").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(javadocTools).withPropertyName("javadocTools").withNormalizer(ClasspathNormalizer::class)
     (options as StandardJavadocDocletOptions).apply {
         locale = "en"
@@ -100,12 +104,20 @@ tasks.javadoc {
     }
     // Build both offline editions from a single doclet run and the same search index.
     doLast {
-        providers.javaexec {
+        val referenceSite = providers.javaexec {
             executable = launcher.get().executablePath.asFile.absolutePath
             classpath = javadocTools
             mainClass.set(toolsDir.file("ReferenceSite.java").asFile.absolutePath)
             args(destinationDir!!.absolutePath, toolsDir.asFile, figures.asFile)
-        }.result.get().assertNormalExitValue()
+            isIgnoreExitValue = true
+        }
+        if (referenceSite.result.get().exitValue != 0) {
+            throw GradleException("ReferenceSite: " + referenceSite.standardError.asText.get())
+        }
+        copy {
+            from(fonts)
+            into(destinationDir!!.resolve("evermail-assets/fonts"))
+        }
     }
 }
 

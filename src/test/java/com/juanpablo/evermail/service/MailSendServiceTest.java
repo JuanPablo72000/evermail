@@ -1,15 +1,112 @@
 package com.juanpablo.evermail.service;
 
+import com.juanpablo.evermail.config.AppConstants;
 import com.juanpablo.evermail.dao.Sql;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.*;
+import com.juanpablo.evermail.repository.DatabaseMigrator;
 import com.juanpablo.evermail.support.BackendFixture;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MailSendServiceTest extends BackendFixture {
+    @Test
+    void sendsTheOriginalBytesAndUnicodeFilenameWithoutExposingBcc() throws Exception {
+        byte[] bytes = {0, 1, 10, 13, (byte) 0xff};
+        Path pdf = Files.write(directory.resolve("Revisión del año – gráfico.PDF"), bytes);
+        Path markdown = Files.writeString(directory.resolve("notas.md"), "# Texto\n");
+        UUID id = UUID.randomUUID();
+        ComposeRequest request = new ComposeRequest(id, account.getId(), "Informe", "",
+                List.of(recipient("target@example.com", RecipientType.TO), recipient("blind@example.com", RecipientType.BCC)),
+                List.of(pdf, markdown));
+        assertEquals(DeliveryState.RECORDED, sender.send(request, budget()).getState());
+
+        // Serialize the same bytes the SMTP transport receives, even if the source is now gone.
+        Files.delete(pdf);
+        var session = Session.getInstance(new Properties());
+        var outgoing = SmtpMessage.create(session, account.getEmail(), outbox.find(account.getId(), id), gateway.lastAttachments);
+        assertEquals(Set.of("target@example.com", "blind@example.com"),
+                Arrays.stream(outgoing.envelope()).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        var wire = new ByteArrayOutputStream();
+        outgoing.mime().writeTo(wire);
+        var message = new MimeMessage(session, new ByteArrayInputStream(wire.toByteArray()));
+        assertNull(message.getHeader("Bcc"));
+        assertEquals("<" + id + "@evermail.local>", message.getMessageID());
+        assertTrue(message.isMimeType("multipart/mixed"));
+        var mixed = (MimeMultipart) message.getContent();
+        assertEquals(3, mixed.getCount());
+        assertTrue(mixed.getBodyPart(0).isMimeType("text/plain"));
+        assertEquals("", mixed.getBodyPart(0).getContent());
+        var attachment = mixed.getBodyPart(1);
+        assertEquals(Part.ATTACHMENT, attachment.getDisposition());
+        assertEquals(pdf.getFileName().toString(), attachment.getFileName());
+        assertTrue(attachment.isMimeType("application/pdf"));
+        assertArrayEquals(bytes, attachment.getInputStream().readAllBytes());
+        assertTrue(mixed.getBodyPart(2).isMimeType("text/markdown"));
+        assertArrayEquals(Files.readAllBytes(markdown), mixed.getBodyPart(2).getInputStream().readAllBytes());
+    }
+
+    @Test
+    void rejectsMissingFilesAndOversizedCombinedAttachmentsBeforeRecordingAnAttempt() throws Exception {
+        ComposeRequest missing = withFiles(request(UUID.randomUUID()), directory.resolve("missing.pdf"));
+        var unreadable = assertThrows(AttachmentException.class, () -> sender.send(missing, budget()));
+        assertEquals(ErrorCode.ATTACHMENT_NOT_FOUND, unreadable.getErrorCode());
+        Path first = directory.resolve("first.zip"), second = directory.resolve("second.7z");
+        try (var a = new RandomAccessFile(first.toFile(), "rw"); var b = new RandomAccessFile(second.toFile(), "rw")) {
+            a.setLength(AppConstants.MAX_OUTGOING_ATTACHMENT_BYTES / 2);
+            b.setLength(AppConstants.MAX_OUTGOING_ATTACHMENT_BYTES / 2 + 1);
+        }
+        ComposeRequest tooLarge = withFiles(request(UUID.randomUUID()), first, second);
+        var oversized = assertThrows(AttachmentException.class, () -> sender.send(tooLarge, budget()));
+        assertEquals(ErrorCode.ATTACHMENT_TOO_LARGE, oversized.getErrorCode());
+        assertEquals(0, gateway.submissions.get());
+        assertEquals(0, count("outbox_message"));
+    }
+
+    @Test
+    void sameSubmissionCannotSendChangedAttachments() throws Exception {
+        Path file = Files.writeString(directory.resolve("notes.txt"), "first");
+        ComposeRequest request = withFiles(request(UUID.randomUUID()), file);
+        sender.send(request, budget());
+        assertEquals(DeliveryState.RECORDED, sender.send(request, budget()).getState());
+        assertEquals(1, count("outbox_attachment_fingerprint"));
+        Files.writeString(file, "other");
+        var conflict = assertThrows(ValidationException.class, () -> sender.send(request, budget()));
+        assertEquals(ErrorCode.IDEMPOTENCY_CONFLICT, conflict.getErrorCode());
+        assertEquals(1, gateway.submissions.get());
+    }
+
+    @Test
+    void schemaSixPreservesTheIdempotencyOfVersionFiveSubmissions() throws Exception {
+        ComposeRequest old = request(UUID.randomUUID());
+        var sent = sender.send(old, budget());
+        transactions.write(c -> {
+            Sql.update(c, "DROP TABLE outbox_attachment_fingerprint");
+            Sql.update(c, "PRAGMA user_version=5");
+            return null;
+        });
+        new DatabaseMigrator(transactions).migrate();
+        assertEquals(sent.getSentMailId(), sender.send(old, budget()).getSentMailId());
+        assertEquals(1, gateway.submissions.get());
+        assertEquals(0, count("outbox_attachment_fingerprint"));
+    }
+
+    private static ComposeRequest withFiles(ComposeRequest request, Path... files) {
+        return new ComposeRequest(request.getSubmissionId(), request.getAccountId(), request.getSubject(),
+                request.getPlainText(), request.getRecipients(), List.of(files));
+    }
+
     @Test
     void successfulSubmissionIsIdempotentAndNotInInbox() throws Exception {
         ComposeRequest request = request(UUID.randomUUID());

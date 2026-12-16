@@ -8,7 +8,6 @@ import com.juanpablo.evermail.repository.*;
 /** Restores a usable session after bringing storage, accounts and interrupted deliveries up to date. */
 public class StartupService {
     private final DatabaseMigrator migrator;
-    private final LegacyImporter legacy;
     private final AccountRepository accounts;
     private final AuthService auth;
     private final MailSendService sender;
@@ -16,10 +15,9 @@ public class StartupService {
 
     public StartupService protectMetadata(MetadataMigration migration) { this.metadata = migration; return this; }
 
-    public StartupService(DatabaseMigrator migrator, LegacyImporter legacy, AccountRepository accounts,
+    public StartupService(DatabaseMigrator migrator, AccountRepository accounts,
                           AuthService auth, MailSendService sender) {
         this.migrator = migrator;
-        this.legacy = legacy;
         this.accounts = accounts;
         this.auth = auth;
         this.sender = sender;
@@ -32,7 +30,7 @@ public class StartupService {
         deadline.check();
         auth.recoverAccountLifecycle(deadline);
         deadline.check();
-        legacy.importAccounts(deadline);
+        migrator.finishArchive(deadline);
         deadline.check();
         if (metadata != null) metadata.migrate(deadline);
         deadline.check();

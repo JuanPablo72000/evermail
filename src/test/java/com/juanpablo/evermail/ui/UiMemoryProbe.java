@@ -74,6 +74,14 @@ public final class UiMemoryProbe {
                 backToInbox();
             }
             sample("inbox_after_6_html");
+            for (int batch = 1; batch <= 3; batch++) {
+                for (int repeat = 0; repeat < 12; repeat++) {
+                    open(2);
+                    awaitHtml();
+                    backToInbox();
+                }
+                sample("inbox_after_" + (batch * 12) + "_attachments");
+            }
             Path output = Path.of("build/reports/memory/ui-memory.csv");
             Files.createDirectories(output.getParent());
             Files.write(output, report);
@@ -96,6 +104,12 @@ public final class UiMemoryProbe {
     private static void backToInbox() throws Exception {
         fx(() -> {
             rememberView();
+            Node bar = window.root().lookup("#attachments");
+            if (bar != null && bar.isVisible()) {
+                detachedViews.add(new WeakReference<>(bar));
+                for (Node button : ((javafx.scene.layout.FlowPane) bar).getChildren())
+                    detachedViews.add(new WeakReference<>(button));
+            }
             Node renderer = window.root().lookup(".web-view");
             if (renderer != null) detachedRenderers.add(new WeakReference<>(renderer));
             ((Button) window.root().lookup("#backButton")).fire();
@@ -199,9 +213,13 @@ public final class UiMemoryProbe {
             return completed(mail.stream().filter(item -> item.getId().equals(id)).findFirst().orElseThrow());
         }
         public OperationHandle<MailPresentation> content(UUID id) {
-            String document = id.equals(mail.get(1).getId())
+            boolean attachments = id.equals(mail.get(2).getId());
+            String document = attachments || id.equals(mail.get(1).getId())
                     ? HtmlMail.document("<h1>Correo de prueba</h1>" + "<p>Un párrafo con <b>formato</b>.</p>".repeat(30)) : null;
-            return completed(new MailPresentation(new MailContent(id, "Correo de prueba", List.of()), document));
+            var content = attachments ? new MailContent(id, "Correo de prueba", null, false, List.of(),
+                    List.of(new MailAttachment("/1", "factura.pdf"), new MailAttachment("/2", "foto.png")),
+                    MailContent.Coverage.COMPLETE) : new MailContent(id, "Correo de prueba", List.of());
+            return completed(MailPresentation.initial(content, document));
         }
         public OperationHandle<Void> logout() { throw new UnsupportedOperationException(); }
         public OperationHandle<SendResult> send(UUID id, ComposeDraft draft) { throw new UnsupportedOperationException(); }

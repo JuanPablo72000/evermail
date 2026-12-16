@@ -89,6 +89,6 @@ class MetadataMigrationTest extends BackendFixture {
         });
         new DatabaseMigrator(transactions).migrate();
         assertEquals(2, count("mail"));
-        assertEquals(5, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", r -> r.getInt(1))));
+        assertEquals(7, (int) transactions.read(c -> Sql.one(c, "PRAGMA user_version", r -> r.getInt(1))));
     }
 }

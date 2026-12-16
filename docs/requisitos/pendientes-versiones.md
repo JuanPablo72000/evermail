@@ -16,7 +16,7 @@ los contactos de Google se incorporan al alcance autorizado. Véase la
 [guía de fotos de remitentes](../desarrollo/fotos-remitentes.md). Las fotos de la
 cuenta propia y la integración de fotos con Microsoft siguen pendientes.
 
-- Incorporar el envío de adjuntos junto con mensajes de texto plano. Incluir selector de archivos, drag and drop y lista con nombre, tamaño y opción de quitar archivos. La integración debe contemplar validación, conservación de archivos para la cola de envío y reintentos, y limpieza posterior.
+- La descarga de otros formatos además de PDF, JPEG, PNG, GIF y WebP, el tamaño por tarjeta y la conservación de archivos en futuros borradores persistentes quedan pendientes. El editor de correo nuevo permite seleccionar y soltar archivos, verlos como tarjetas y quitarlos antes de enviar. [Manual de uso](../manual/es.md#guía-de-uso)
 Desde el 16 de noviembre, **Enviados** y **Borradores** permiten consultar esas carpetas en el proveedor. [Funcionamiento y límites](../desarrollo/enviados-y-borradores.md)
 
 ## Fix futuro, no crítico
@@ -32,6 +32,6 @@ Desde el 16 de noviembre, **Enviados** y **Borradores** permiten consultar esas 
 
 ## Alcance de la versión actual
 
-- Envío de texto plano sin adjuntos. El acuerdo posterior de conservación del diseño sustituye la indicación anterior de quitar controles: se mantiene el espacio vacío de adjuntos y los controles futuros sin acción. Véase [Requisitos del sistema](requisitos-del-sistema.md), sección 3.
+- Envío de mensajes con cuerpo de texto plano y adjuntos opcionales. El rectángulo del editor acepta archivos en toda su superficie. [Requisitos del sistema](requisitos-del-sistema.md#rf-07--redactar-y-enviar-correo)
 - Campos de redacción acordados: De, Para, CC, CCO, Asunto y Mensaje.
 - Mostrar CC y CCO mediante botones desplegables fue una sugerencia, no una decisión confirmada.

@@ -62,7 +62,7 @@ public final class SafeMailBody extends StackPane {
     public void show(MailPresentation presentation, BodyMode requestedMode) {
         if (current == presentation && mode == requestedMode) return;
         if (current != null && presentation != null && htmlActive && mode == BodyMode.HTML
-                && requestedMode == BodyMode.HTML && presentation.getDocument() != null
+                && requestedMode == BodyMode.HTML && presentation.getBody() != null
                 && current.getContent().getMailId().equals(presentation.getContent().getMailId())) {
             current = presentation;
             if (web.getEngine().getLoadWorker().getState() == Worker.State.SUCCEEDED) updateBody();

@@ -153,6 +153,68 @@ class FxmlViewsTest {
         });
     }
 
+    @Test void attachmentCardsAreSquareAndStayInsideTheScrollableStrip() throws Exception {
+        fx(() -> {
+            Parent root = FXMLLoader.load(getClass().getResource("/com/juanpablo/evermail/fxml/Compose.fxml"));
+            Scene scene = new Scene(root, 360, 700);
+            ComposeController controller = ComposeController.of(root);
+            List<Path> files = List.of("Informe.pdf", "Presupuesto.xlsx", "Cálculo.ods", "Acta.docx", "Carta.odt",
+                    "Presentación.pptx", "Diapositivas.odp", "Comprimido.zip", "Compresión.7z", "Respaldo.rar",
+                    "Instrucciones con nombre largo.txt", "Notas.md", "Imagen.png").stream().map(Path::of).toList();
+            List<Path> removed = new ArrayList<>();
+            controller.bindAttachments(added -> fail("The native picker is not part of this test"), removed::add);
+            root.applyCss(); root.layout();
+            var dropArea = root.lookup("#attachments");
+            var hint = root.lookup("#attachmentHint");
+            assertTrue(dropArea.isPickOnBounds());
+            assertTrue(hint.isVisible());
+            var addButton = root.lookup("#addAttachment");
+            var addBounds = addButton.localToScene(addButton.getLayoutBounds());
+            var dropBounds = dropArea.localToScene(dropArea.getLayoutBounds());
+            var hintBounds = hint.localToScene(hint.getLayoutBounds());
+            assertEquals((addBounds.getMaxX() + dropBounds.getMaxX()) / 2, hintBounds.getCenterX(), 1);
+            assertEquals(dropBounds.getCenterY(), hintBounds.getCenterY(), 1);
+            var dragHighlight = javafx.css.PseudoClass.getPseudoClass("file-drag");
+            dropArea.pseudoClassStateChanged(dragHighlight, true);
+            save(dropArea.snapshot(null, null), "compose-drop-area.png");
+            controller.renderAttachments(List.of(), false);
+            assertFalse(dropArea.getPseudoClassStates().contains(dragHighlight));
+            assertFalse(hint.isVisible());
+            controller.renderAttachments(files, true);
+            root.applyCss(); root.layout();
+            assertFalse(hint.isVisible());
+
+            HBox cards = (HBox) root.lookup("#attachmentCards");
+            ScrollPane scroll = (ScrollPane) root.lookup("#attachmentScroll");
+            assertEquals(files.size(), cards.getChildren().size());
+            assertTrue(cards.getWidth() > scroll.getViewportBounds().getWidth());
+            assertEquals(0, scroll.getHvalue());
+            var icons = new ArrayList<javafx.scene.image.Image>();
+            for (Node card : cards.getChildren()) {
+                assertEquals(card.getLayoutBounds().getWidth(), card.getLayoutBounds().getHeight(), 1);
+                var info = (VBox) ((StackPane) card).getChildren().getFirst();
+                icons.add(((javafx.scene.image.ImageView) info.getChildren().getFirst()).getImage());
+                assertFalse(icons.getLast().isError());
+            }
+            assertSame(icons.get(1), icons.get(2));
+            assertSame(icons.get(3), icons.get(4));
+            assertSame(icons.get(5), icons.get(6));
+            assertSame(icons.get(7), icons.get(8));
+            assertSame(icons.get(7), icons.get(9));
+            assertEquals(8, new HashSet<>(icons).size());
+            var removeFirst = (Button) cards.getChildren().getFirst().lookup(".remove-attachment");
+            controller.renderAttachments(files, false);
+            assertTrue(removeFirst.isDisabled());
+            assertTrue(root.lookup("#addAttachment").isDisabled());
+            controller.renderAttachments(files, true);
+            removeFirst.fire();
+            assertEquals(List.of(files.getFirst()), removed);
+            save(root.snapshot(null, null), "compose-attachments.png");
+            scene.setRoot(new StackPane());
+            return null;
+        });
+    }
+
     @Test void composeStartsCollapsedAndOnlyButtonsRevealRecipients() throws Exception {
         fx(() -> {
             for (boolean bccFirst : List.of(false, true)) {

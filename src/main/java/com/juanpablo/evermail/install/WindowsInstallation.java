@@ -53,7 +53,7 @@ public final class WindowsInstallation {
         }
         try {
             if (!claimDataAccess()) System.exit(3);
-            if (purge) purge();
+            if (purge) purge(StorageConfig.databasePath());
             else InstalledConfiguration.importFrom(Path.of(args[1]), StorageConfig.dataDirectory());
         } catch (Exception failure) {
             // The uninstaller reports failure without including paths or credential information.
@@ -61,8 +61,7 @@ public final class WindowsInstallation {
         }
     }
 
-    private static void purge() throws Exception {
-        Path database = StorageConfig.databasePath();
+    private static void purge(Path database) throws Exception {
         Path directory = database.getParent();
         if (Files.notExists(directory, NOFOLLOW_LINKS)) return;
         if (!Files.isDirectory(directory, NOFOLLOW_LINKS) || isReparsePoint(directory)) {
@@ -121,7 +120,10 @@ public final class WindowsInstallation {
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database, settings.toProperties())) {
             if (hasColumn(connection, "account", "key_ref")) {
                 collectReferences(connection, "SELECT key_ref FROM account",
-                        "(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", references);
+                        "(?i)(?:[0-9]+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})", references);
+            }
+            if (hasColumn(connection, "account_archive", "source_key")) {
+                collectReferences(connection, "SELECT source_key FROM account_archive", "[0-9]+", references);
             }
             // Both databases migrated from version zero and untouched prototype databases have numeric key refs.
             if (hasColumn(connection, "legacy_account", "id_account")) {

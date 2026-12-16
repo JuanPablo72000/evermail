@@ -16,6 +16,9 @@ public interface BackendAccess extends AutoCloseable {
         return AvatarPhoto.empty(AvatarPhoto.Status.ABSENT);
     }
     default void resetAvatars() { }
+    default ImageProxyClient proxy(Account account, Deadline deadline) {
+        return new ImageProxyClient(new EnvConfig(name -> null));
+    }
 
     static BackendAccess open() throws Exception {
         return from(BackendContext.create());
@@ -40,7 +43,13 @@ public interface BackendAccess extends AutoCloseable {
             public AvatarPhoto avatar(Account account, String email, boolean online, Deadline deadline) throws Exception {
                 return context.getAvatars().load(account, email, online, deadline);
             }
-            public void resetAvatars() { context.getAvatars().reset(); }
+            public ImageProxyClient proxy(Account account, Deadline deadline) {
+                return context.getImageSessions().forAccount(account, deadline);
+            }
+            public void resetAvatars() {
+                context.getAvatars().reset();
+                context.getImageSessions().clear();
+            }
             public void close() throws Exception { context.close(); }
         };
     }

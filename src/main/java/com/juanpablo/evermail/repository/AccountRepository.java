@@ -26,12 +26,17 @@ public class AccountRepository {
     }
 
     public Account require(UUID id) throws EvermailException {
-        Account account = find(id);
+        return requireRow(id).getAccount();
+    }
+
+    private AccountDAO.Row requireRow(UUID id) throws EvermailException {
+        AccountDAO.Row row = transactions.read(c -> dao.find(c, id));
+        Account account = row == null ? null : row.getAccount();
         if (account == null || account.getStatus() == AccountStatus.DISCONNECTING
                 || account.getStatus() == AccountStatus.PROVISIONING) {
             throw new SessionException(ErrorCode.SESSION_UNAVAILABLE, "Account is unavailable");
         }
-        return account;
+        return row;
     }
 
     public Account findByIdentity(Identity identity) throws EvermailException {
@@ -67,13 +72,16 @@ public class AccountRepository {
                 throw new SessionException(ErrorCode.SESSION_UNAVAILABLE, "Account is closing");
             }
             dao.update(c, new AccountDAO.Row(account.withStatus(AccountStatus.ACTIVE), access, refresh, credentials.getExpiresAt()));
+            if (!current.getAccount().getProviderSubject().equals(account.getProviderSubject())) {
+                Sql.update(c, "UPDATE account_archive SET pending_identity=0 WHERE id_account=?", account.getId());
+            }
             return null;
         });
     }
 
     public OAuthCredentials readCredentials(UUID id) throws EvermailException {
-        Account account = require(id);
-        AccountDAO.Row row = transactions.read(c -> dao.find(c, id));
+        AccountDAO.Row row = requireRow(id);
+        Account account = row.getAccount();
         var key = keys.read(account.getKeyRef());
         if (row.getAccessCipher() == null || row.getRefreshCipher() == null) {
             throw new OAuthAuthenticationException(ErrorCode.REAUTH_REQUIRED, "Authorization is required");
@@ -91,23 +99,27 @@ public class AccountRepository {
         });
     }
 
-    public String legacyKeyRef(UUID id) throws EvermailException {
+    public Account findForLogin(Identity identity) throws EvermailException {
         return transactions.read(c -> {
-            boolean hasMap = Sql.one(c, "SELECT name FROM sqlite_master WHERE type='table' AND name='legacy_account_map'",
-                    rs -> rs.getString(1)) != null;
-            return hasMap ? Sql.one(c, "SELECT legacy_id FROM legacy_account_map WHERE account_id=?",
-                    rs -> rs.getString(1), id) : null;
+            var verified = dao.findByIdentity(c, identity);
+            if (verified != null) return verified.getAccount();
+            UUID pending = Sql.one(c, """
+                    SELECT a.id_account FROM account a JOIN account_archive b ON a.id_account=b.id_account
+                    WHERE b.pending_identity=1 AND a.status='REAUTH_REQUIRED' AND a.provider=? AND a.email=?
+                    """, r -> UUID.fromString(r.getString(1)), identity.getProvider(), identity.getEmail());
+            return pending == null ? null : dao.find(c, pending).getAccount();
         });
     }
 
+    public void deleteKeys(Account account) throws EvermailException {
+        String source = transactions.read(c -> Sql.one(c,
+                "SELECT source_key FROM account_archive WHERE id_account=?", r -> r.getString(1), account.getId()));
+        if (source != null && !source.equals(account.getKeyRef())) keys.delete(source);
+        keys.delete(account.getKeyRef());
+    }
+
     public void deleteLocal(UUID id) throws EvermailException {
-        String legacy = legacyKeyRef(id);
         transactions.write(c -> {
-            if (legacy != null) {
-                Sql.update(c, "DELETE FROM legacy_account WHERE id_account=?", Integer.parseInt(legacy));
-                // The legacy account row is gone, so it cannot be reimported on the next startup.
-                Sql.update(c, "DELETE FROM legacy_account_map WHERE account_id=?", id);
-            }
             Sql.update(c, "DELETE FROM mail WHERE id_account=?", id);
             Sql.update(c, "DELETE FROM outbox_message WHERE id_account=?", id);
             Sql.update(c, "DELETE FROM account WHERE id_account=?", id);

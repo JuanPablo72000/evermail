@@ -43,8 +43,8 @@ public class EnvConfig {
 
     public ProviderConfig loadProvider(OAuthProvider provider) throws ConfigurationException {
         String id = values.apply(provider.name() + "_CLIENT_ID");
-        String secret = provider.requiresClientSecret() ? values.apply(provider.name() + "_CLIENT_SECRET") : null;
-        if (id == null || id.isBlank() || (provider.requiresClientSecret() && (secret == null || secret.isBlank()))) {
+        String secret = provider == OAuthProvider.GOOGLE ? values.apply("GOOGLE_CLIENT_SECRET") : null;
+        if (id == null || id.isBlank()) {
             throw new ConfigurationException(ErrorCode.CONFIG_INVALID, "Missing configuration for " + provider.name());
         }
         int port = provider == OAuthProvider.MICROSOFT ? 53682 : 0;

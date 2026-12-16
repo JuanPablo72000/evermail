@@ -92,6 +92,6 @@ El presentador mantiene slots SESSION, INBOX, READER, IMAGES, AVATAR y SEND. Com
 
 El adaptador prepara el cuerpo con `prepareWithoutImages`, marca visto **localmente** y libera la prioridad del lector. En formato HTML, la preferencia automática o el botón de carga manual solicita imágenes en el trabajador de presentación y entrega avances. Un fallo de imágenes conserva el cuerpo y el modo texto elegido. `imagesLoading` permite distinguir espera y error.
 
-`ComposeDraft` contiene Para, CC, CCO, asunto y texto; el remitente procede de la cuenta activa. `ComposeRequest` añade los identificadores de cuenta y envío. El estado UNKNOWN bloquea la repetición automática; el usuario debe tratarlo como incierto.
+`ComposeDraft` contiene Para, CC, CCO, asunto, texto y rutas de los adjuntos. El remitente procede de la cuenta activa. `ComposeRequest` añade los identificadores de cuenta y envío. El estado UNKNOWN bloquea la repetición automática y conserva el borrador para revisión. [Adjuntos y envío](../envio-y-recuperacion.md)
 
 Fuente: [paquete presentation](../../../src/main/java/com/juanpablo/evermail/presentation). Véanse [navegación](uml-navigation.md), [lectura](../lectura-y-cache.md) y [envío](../envio-y-recuperacion.md).

@@ -7,23 +7,25 @@ import com.juanpablo.evermail.repository.MailRepository;
 import java.time.Duration;
 import java.util.*;
 
-/** Loads headers and bodies for the selected provider mailbox, sharing account locking and encrypted storage with foreground and prefetch callers. */
+/**
+ * Loads headers and bodies for the selected provider mailbox, sharing account locking and encrypted storage with foreground and prefetch callers.
+ * <p>To prepare a message for the reader, use the current account, selected message and deadline on the account worker.</p>
+ * {@snippet :
+ * MailContent body = inbox.loadContent(accountId, mailId, deadline);
+ * MailPresentation view = presentations.prepareInitial(body, deadline);
+ * }
+ * @see #loadContent(UUID, UUID, Deadline)
+ * @see MailPresentationService#prepareInitial(MailContent, Deadline)
+ */
 public class InboxService {
     private final MailGateway gateway;
     private final MailRepository mails;
     private final AccountCoordinator coordinator;
-    private final java.util.function.BooleanSupplier imageProxyConfigured;
 
     public InboxService(MailGateway gateway, MailRepository mails, AccountCoordinator coordinator) {
-        this(gateway, mails, coordinator, () -> new ImageProxyClient(new EnvConfig()).configured());
-    }
-
-    InboxService(MailGateway gateway, MailRepository mails, AccountCoordinator coordinator,
-                 java.util.function.BooleanSupplier imageProxyConfigured) {
         this.gateway = gateway;
         this.mails = mails;
         this.coordinator = coordinator;
-        this.imageProxyConfigured = imageProxyConfigured;
     }
 
     public InboxPage readCached(UUID accountId, InboxCursor cursor) throws EvermailException {
@@ -35,6 +37,18 @@ public class InboxService {
                 : mails.readMailbox(accountId, folder, cursor, AppConstants.MAX_EMAILS_DISPLAYED);
     }
 
+    /**
+     * Searches the selected folder and preserves its pagination cursor.
+     * An offline search reads cached headers. A provider connection or fetch failure can also fall back to those headers within the remaining time.
+     * @param accountId owning account
+     * @param folder logical mailbox selected by the reader
+     * @param query nonblank search text
+     * @param online whether to try the provider before searching locally
+     * @param deadline shared time budget for both searches
+     * @return matching headers with their source and truncation status
+     * @throws EvermailException if the query is invalid or the search cannot complete
+     * @see MailRepository#searchCached(UUID, MailFolder, String, int, Deadline)
+     */
     public MailSearchResult search(UUID accountId, MailFolder folder, String query, boolean online,
                                    Deadline deadline) throws EvermailException {
         if (query.isBlank() || query.length() > AppConstants.MAX_SEARCH_CHARS
@@ -113,13 +127,13 @@ public class InboxService {
     public Map<UUID, SenderLogo> loadBimi(UUID accountId, List<UUID> mailIds, Deadline deadline) throws EvermailException {
         if (mailIds.isEmpty() || mailIds.size() > AppConstants.BIMI_BATCH_SIZE) return Map.of();
         Map<RemoteMailId, String> senders = new LinkedHashMap<>();
-        Map<RemoteMailId, UUID> idsByRemote = new HashMap<>();
+        Map<UUID, RemoteMailId> remoteById = new HashMap<>();
         for (MailHeader header : mails.findHeaders(accountId, mailIds)) {
             deadline.check();
             RemoteMailId remote = header.getRemoteId();
             if (remote != null && remote.getFolder() == MailFolder.INBOX && header.getSenderEmail() != null) {
                 senders.put(remote, header.getSenderEmail());
-                idsByRemote.put(remote, header.getId());
+                remoteById.put(header.getId(), remote);
             }
         }
         if (senders.isEmpty()) return Map.of();
@@ -128,11 +142,12 @@ public class InboxService {
                 return session.fetchBimi(senders, deadline);
             }
         });
-        Map<UUID, SenderLogo> logos = new HashMap<>();
-        results.forEach((remote, logo) -> {
-            UUID id = idsByRemote.get(remote);
-            if (id != null) logos.put(id, logo);
-        });
+        Map<UUID, SenderLogo> logos = new LinkedHashMap<>();
+        for (UUID id : mailIds) {
+            RemoteMailId remote = remoteById.get(id);
+            SenderLogo logo = remote == null ? null : results.get(remote);
+            if (logo != null) logos.put(id, logo);
+        }
         return logos;
     }
 
@@ -145,17 +160,17 @@ public class InboxService {
         return loadContent(accountId, mailId, deadline, false);
     }
 
-    /** Explicit upgrade/retry only: ordinary opens never discard offline legacy text. */
+    /** Explicit upgrade/retry only: ordinary opens never discard offline text. */
     public MailContent reloadContent(UUID accountId, UUID mailId, Deadline deadline) throws EvermailException {
         return loadContent(accountId, mailId, deadline, true);
     }
 
     private MailContent loadContent(UUID accountId, UUID mailId, Deadline deadline, boolean reload) throws EvermailException {
         deadline.check();
-        MailContent cached = mails.readContent(accountId, mailId);
+        MailContent cached = reload ? null : mails.readContent(accountId, mailId);
         deadline.check();
-        if (cached != null && !reload) {
-            if (cached.isLegacyImageReferences() && imageProxyConfigured.getAsBoolean()) {
+        if (cached != null) {
+            if (cached.needsRefresh()) {
                 long budget = Math.min(8000, deadline.remainingMillis() - 1500L);
                 if (budget > 0) {
                     try {
@@ -172,9 +187,9 @@ public class InboxService {
             return cached;
         }
         return coordinator.exclusive(accountId, deadline, () -> {
-            MailContent again = mails.readContent(accountId, mailId);
+            MailContent again = reload ? null : mails.readContent(accountId, mailId);
             deadline.check();
-            if (again != null && !reload) {
+            if (again != null) {
                 return again;
             }
             MailHeader header = mails.findHeader(accountId, mailId);
@@ -188,14 +203,24 @@ public class InboxService {
                 mails.saveContent(accountId, mailId, content, reservation);
                 mails.retainBody(mailId);
                 deadline.check();
-                MailContent result = mails.readContent(accountId, mailId);
-                deadline.check();
-                return result;
+                return new MailContent(mailId, content.getPlainText(), content.getHtml(),
+                        content.isBlockedRemoteImages(), content.getRecipients(), content.getAttachments(),
+                        MailContent.Coverage.COMPLETE);
             } catch (MailFetchException e) {
                 if (e.getErrorCode() == ErrorCode.MAIL_NOT_FOUND) {
                     mails.remove(accountId, mailId);
                 }
                 throw e;
+            }
+        });
+    }
+
+    public String download(UUID accountId, UUID mailId, MailAttachment file, Deadline deadline) throws EvermailException {
+        return coordinator.exclusive(accountId, deadline, () -> {
+            RemoteMailId remote = mails.findHeader(accountId, mailId).getRemoteId();
+            if (remote == null) throw new MailFetchException(ErrorCode.MAIL_NOT_FOUND, "Missing remote message");
+            try (InboxSession session = gateway.openMailbox(accountId, remote.getFolder(), deadline)) {
+                return session.download(remote, file, deadline);
             }
         });
     }

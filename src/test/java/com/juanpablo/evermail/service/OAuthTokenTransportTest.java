@@ -15,6 +15,19 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OAuthTokenTransportTest {
+    @Test void publicRegistrationsRefreshWithoutAnySharedSecret() throws Exception {
+        for (var provider : OAuthProvider.values()) {
+            var transport = new RecordingClient("Bearer");
+            var client = new OAuthClient(transport, uri -> fail(), Clock.systemUTC());
+            client.refresh(new ProviderConfig(provider, "public-id", null),
+                    new OAuthCredentials("before", "refresh", Instant.EPOCH), Deadline.after(Duration.ofSeconds(2)));
+            var parameters = OAuthClient.parseQuery(transport.body);
+            assertFalse(parameters.containsKey("client_secret"));
+            assertEquals("public-id", parameters.get("client_id"));
+            assertEquals("refresh", parameters.get("refresh_token"));
+        }
+    }
+
     @Test void refreshCredentialsAreSentOnlyInAnHttpsPostBody() throws Exception {
         RecordingClient transport = new RecordingClient("Bearer");
         OAuthClient client = new OAuthClient(transport,uri -> fail("Refresh must not open a browser"),Clock.systemUTC());

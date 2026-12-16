@@ -31,8 +31,10 @@ public final class Sql {
     }
 
     public static <T> T one(Connection connection, String sql, Mapper<T> mapper, Object... arguments) throws SQLException {
-        List<T> rows = list(connection, sql, mapper, arguments);
-        return rows.isEmpty() ? null : rows.getFirst();
+        try (PreparedStatement statement = prepare(connection, sql, arguments);
+             ResultSet results = statement.executeQuery()) {
+            return results.next() ? mapper.map(results) : null;
+        }
     }
 
     private static PreparedStatement prepare(Connection connection, String sql, Object... arguments) throws SQLException {

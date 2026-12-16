@@ -162,10 +162,12 @@ Fuentes: [MailViewState](../../src/main/java/com/juanpablo/evermail/presentation
 
 ## 7. Enviar correo y resolver resultados inciertos
 
+Para adjuntar archivos, suéltalos en el rectángulo **Adjuntos** o selecciónalos con **Adjuntar**. Ambas acciones actualizan el borrador editable. El botón **Enviar** inicia la validación y la lectura de los archivos antes de abrir SMTP. [Flujo de envío](../arquitectura/envio-y-recuperacion.md)
+
 ```mermaid
 flowchart TD
     enviar([Pulsar Enviar]) --> bloquear[Bloquear formulario y segundo envío]
-    bloquear --> validar[Validar destinatarios y mensaje]
+    bloquear --> validar[Validar destinatarios y leer adjuntos]
     validar -->|Error| corregir[Conservar borrador y permitir corregir]
     validar --> preparar[Preparar registro persistente con ID de envío]
     preparar --> conexion[Conectar y autenticar SMTP]

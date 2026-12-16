@@ -54,6 +54,38 @@ public final class GooglePeopleClient {
         return AvatarPhoto.Status.ABSENT;
     }
 
+    AvatarPhoto profile(String bearer, Deadline deadline) throws Exception {
+        URI uri = URI.create("https://people.googleapis.com/v1/people/me?personFields=photos&sources=READ_SOURCE_TYPE_PROFILE");
+        Response response = transport.get(uri, bearer, 64 * 1024, deadline);
+        if (response.status != 200) return AvatarPhoto.empty(AvatarPhoto.Status.UNAVAILABLE);
+        JsonObject person = JsonParser.parseString(new String(response.body, StandardCharsets.UTF_8)).getAsJsonObject();
+        URI photo = selectPhoto(person.getAsJsonArray("photos"));
+        return photo == null ? AvatarPhoto.empty(AvatarPhoto.Status.ABSENT) : download(photo, deadline);
+    }
+
+    private static URI selectPhoto(JsonArray images) {
+        if (images == null) return null;
+        URI first = null;
+        for (JsonElement element : images) {
+            if (!element.isJsonObject()) continue;
+            JsonObject image = element.getAsJsonObject();
+            if (image.has("default") && image.get("default").getAsBoolean()) continue;
+            URI candidate = photoUri(string(image, "url"));
+            if (candidate == null) continue;
+            JsonObject metadata = image.getAsJsonObject("metadata");
+            if (metadata != null && metadata.has("primary") && metadata.get("primary").getAsBoolean()) return candidate;
+            if (first == null) first = candidate;
+        }
+        return first;
+    }
+
+    private AvatarPhoto download(URI photo, Deadline deadline) throws Exception {
+        Response response = transport.get(photo, null, MAX_PHOTO_BYTES, deadline);
+        byte[] png = response.status == 200 ? thumbnail(response.body) : null;
+        return png == null ? AvatarPhoto.empty(AvatarPhoto.Status.UNAVAILABLE)
+                : new AvatarPhoto(png, AvatarPhoto.Status.AVAILABLE);
+    }
+
     /** Looks up the normalized address in contacts and other contacts. The bearer token authenticates directory calls only. */
     public AvatarPhoto lookup(String bearer, String email, Deadline deadline) throws Exception {
         String address = AvatarPhoto.address(email);
@@ -65,11 +97,8 @@ public final class GooglePeopleClient {
             URI photo = directory.photos.get(address);
             if (photo != null) {
                 try {
-                    Response response = transport.get(photo, null, MAX_PHOTO_BYTES, deadline);
-                    if (response.status == 200) {
-                        byte[] png = thumbnail(response.body);
-                        if (png != null) return new AvatarPhoto(png, AvatarPhoto.Status.AVAILABLE);
-                    }
+                    AvatarPhoto result = download(photo, deadline);
+                    if (result.status() == AvatarPhoto.Status.AVAILABLE) return result;
                     unavailable = true;
                 } catch (InterruptedException interrupted) { throw interrupted; }
                 catch (Exception failure) { deadline.check(); unavailable = true; }
@@ -137,14 +166,7 @@ public final class GooglePeopleClient {
         void addPerson(JsonObject person) {
             JsonArray images = person.getAsJsonArray("photos"), emails = person.getAsJsonArray("emailAddresses");
             if (images == null || emails == null) return;
-            URI photo = null;
-            for (JsonElement element : images) {
-                if (!element.isJsonObject()) continue;
-                JsonObject image = element.getAsJsonObject();
-                if (image.has("default") && image.get("default").getAsBoolean()) continue;
-                URI candidate = photoUri(string(image, "url"));
-                if (candidate != null) { photo = candidate; break; }
-            }
+            URI photo = selectPhoto(images);
             if (photo == null) return;
             for (JsonElement element : emails) {
                 if (!element.isJsonObject() || photos.size() >= MAX_ADDRESSES) continue;

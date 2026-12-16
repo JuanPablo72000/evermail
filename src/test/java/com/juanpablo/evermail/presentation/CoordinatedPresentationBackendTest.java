@@ -32,7 +32,7 @@ class CoordinatedPresentationBackendTest {
         }
         @Override public MailContent loadContent(UUID id, UUID mail, Deadline deadline) {
             assertEquals(account.getId(), id); assertEquals(mailId, mail); calls.add("content");
-            return new MailContent(mailId, "Body", "<p>Body</p><script>alert(1)</script>", false, false, List.of());
+            return new MailContent(mailId, "Body", "<p>Body</p><script>alert(1)</script>", false, List.of());
         }
         @Override public void markRead(UUID id, UUID mail) {
             assertEquals(account.getId(), id); assertEquals(mailId, mail);

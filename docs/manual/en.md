@@ -31,9 +31,14 @@ Evermail is a Windows desktop mail client. You can authorize an account, browse 
 | Change external images (**Configuración**) | Automatic loading starts enabled. Turn it off to load images manually per message. Switching to text cancels outstanding requests. Returning to HTML can resume them when automatic loading is enabled. The choice persists in `image-settings.properties`. |
 | Inspect a provider draft | Refreshing invalidates old bodies of drafts inspected again. The local compose form is separate. It survives folder changes and loses unsent text when the application closes. |
 | Compose and send | Enter To, CC or BCC, a subject and text. Separate addresses with commas or semicolons. The active account supplies the sender. The Sent view reads the provider's IMAP folder independently of Evermail's durable SMTP submission record. |
+| Attach files (**Adjuntar**) | Drag one or more files from File Explorer and drop them anywhere in the **Adjuntos** rectangle. The area highlights when it can accept the files. You can also select files with **Adjuntar**. Each tile shows the icon and filename. Use **×** to remove a file, or scroll the row to see more. Press **Enviar** when the message is ready. |
 | Look up a sender photo | Evermail matches an exact email address in Google contacts and other contacts. Initials remain when a photo is unavailable. If consent is missing, the window offers reauthorization. |
 
-Calendar, reply, forwarding, attachment management, editing remote drafts and the installer are outside the features available in this version. [Mailbox guide](../desarrollo/enviados-y-borradores.md) · [Image preferences](../desarrollo/configuracion-imagenes.md) · [Sender photos](../desarrollo/fotos-remitentes.md)
+You can add up to **20 files and 15 MiB total** per email. Keep the source files in place until sending finishes. PDF, Word, Excel, PowerPoint, TXT, and Markdown have dedicated icons. LibreOffice equivalents use the Office icons. ZIP, 7z, and RAR share an archive icon. Other formats use a generic icon. [Sending and recovery (Spanish)](../arquitectura/envio-y-recuperacion.md)
+
+To save a PDF, JPG, PNG, GIF or WebP attachment, click **Descargar** in the reader. Downloads require a connection and are limited to 25 MiB per file. Evermail saves the file in Downloads without opening it and adds a number if the name is taken. Verify the sender before opening the file. Format checks do not detect malware.
+
+Calendar, reply, forwarding, editing remote drafts and the installer are outside the features available in this version. [Mailbox guide](../desarrollo/enviados-y-borradores.md) · [Image preferences](../desarrollo/configuracion-imagenes.md) · [Sender photos](../desarrollo/fotos-remitentes.md)
 
 ## Where each responsibility lives
 
@@ -76,7 +81,7 @@ flowchart TD
 
 ## Persistence, concurrency and privacy
 
-- **Local data.** The database is `%APPDATA%\Evermail\evermail.db`. Schema 5 has seven tables. The structural migration preserves encrypted bodies. Previously unprotected metadata is migrated one record at a time. [ER model and data dictionary](../datos/diagramas/er-diagram.md)
+- **Local data.** The database is `%APPDATA%\Evermail\evermail.db`. Schema 7 adds encrypted storage for archived mail. Opening the database with this release upgrades it automatically. Older versions cannot open the upgraded database. The database stores an encrypted fingerprint for each submission's attachments. The structural migration preserves encrypted bodies. Previously unprotected metadata is migrated one record at a time. [ER model and data dictionary](../datos/diagramas/er-diagram.md)
 - **Encryption.** A per-account key in the OS credential store protects tokens, bodies, photos and private mail metadata with AES-256-GCM. The authenticated context includes the account, record and field. Account identity, folders, timestamps, UIDs, state and the outbox SMTP message ID remain visible. [Persistence and security](../arquitectura/persistencia-y-seguridad.md)
 - **Background work.** JavaFX applies results. One account worker serializes operations and prefetches one body per turn. Separate workers handle presentation and sender photos, with up to three concurrent message image downloads. An active IMAP operation can delay the next open. [Session lifecycle](../arquitectura/sesion-y-concurrencia.md)
 - **Remote content.** IMAPS uses TLS, READ_ONLY, PEEK and bounded input ahead of the Angus parser. The WebView receives sanitized HTML with JavaScript disabled and a resource policy. The image proxy hides the client's IP from the image origin. A tracking URL may still identify the recipient. Google photo downloads use allowed hosts and do not carry the user's access token. [Security verification](../pruebas/correcciones-seguridad-2026-11-13.md)
@@ -109,7 +114,11 @@ flowchart TD
 
 `check` runs JUnit and `verifyMailRuntime`, which exercises HTML/CSS and native window integration on the module path. `assemble` builds the Gradle artifacts. Open `build/reports/tests/test/index.html` for test results and `build/docs/javadoc/index.html` to browse searchable packages, classes, signatures and internal contracts. Both reports are generated from the current source. [Automated tests](../../src/test/java/com/juanpablo/evermail)
 
-Open [the English Java reference](../../build/docs/javadoc/en/index.html) after generation. **Español** in the upper right switches to the same page and keeps the selected method. Type `MailRepository` or `saveMailboxPage` in **Search classes or methods**, use the arrow keys to select a result and press Enter. On the overview, **Local storage** opens the SQLite schema and **Mail models** leads to the type diagrams. Press Enter on a diagram heading to reveal its description and full-size link.
+On the [English overview](../../build/docs/javadoc/en/index.html), **Browse types** opens the class and interface index. The **Types by package** chart counts each type with its own reference page, including nested types. Select a package name or its bar to open the package reference.
+
+Under **Explore the code**, **Read a message** leads to a Java example and a diagram of how the reader opens a message. **Send a message** shows the SMTP flow, **Mail models** groups the type diagrams and **Local storage** leads to the SQLite schema. The `MailWindow` class includes an expandable screenshot of the inbox with test data. Each figure has an explanation and a full-size link.
+
+To jump to a declaration, type `MailRepository` or `saveMailboxPage` in **Search classes or methods**. Choose a result with the arrow keys and press Enter. Use Tab to reach **Skip to content**, links and expandable figures. **Español** opens the same page in Spanish and keeps the selected method.
 
 When updating the reference, use the Java comments as the source for the English edition and review the [Spanish translation catalog](../../tools/javadoc/api-es.tsv). When an embedded diagram changes, export the corresponding Mermaid block to the [Javadoc figures directory](../javadoc/figures) and review its [English labels](../../tools/javadoc/figures-en.tsv). The sources are the [models](../arquitectura/diagramas/uml-model.md), [SQLite](../datos/diagramas/er-diagram.md), [reading](../arquitectura/lectura-y-cache.md) and [sending](../arquitectura/envio-y-recuperacion.md) guides.
 

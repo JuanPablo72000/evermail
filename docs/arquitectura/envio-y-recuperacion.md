@@ -4,7 +4,9 @@ SMTP y SQLite no comparten una transacción. El servidor puede aceptar un correo
 
 ## Qué representa un intento
 
-`ComposeDraft` es el formulario editable. `ComposeRequest` incorpora cuenta y `submissionId`. `OutboxRepository.prepare` normaliza destinatarios y guarda un intento PENDING con cuerpo cifrado antes de transmitirlo.
+`ComposeDraft` conserva el texto y las rutas seleccionadas. `ComposeController` añade los archivos al borrador tanto desde el botón **Adjuntar** como al soltarlos en el rectángulo completo, incluidas las tarjetas y el espacio vacío. Cuando el formulario está editable, la zona se resalta mientras el arrastre es válido. Ambos gestos pasan por `MailPresenter.addAttachments`, que agrupa rutas repetidas y aplica el límite de 20 archivos. La transmisión empieza al pulsar **Enviar**. [Manual de uso](../manual/es.md#guía-de-uso)
+
+`ComposeRequest` incorpora la cuenta y `submissionId`. Antes de conectar a SMTP, `MailSendService` lee los archivos con un límite combinado de 15 MiB. Un archivo inaccesible o que cambie durante la lectura produce un error y conserva el borrador editable. `OutboxRepository.prepare` normaliza los destinatarios y guarda el intento PENDING con el cuerpo cifrado y, cuando hay adjuntos, una huella cifrada que cubre su orden, nombres y contenido. Los bytes de los archivos se usan en memoria durante el envío. [Modelo de datos](../datos/diagramas/er-diagram.md)
 
 Si vuelve a recibir el mismo identificador y contenido, reutiliza el intento. Si el contenido cambió, devuelve IDEMPOTENCY_CONFLICT. Esto es idempotencia local: no constituye una garantía de que cualquier servidor SMTP elimine duplicados por Message-ID.
 
@@ -18,7 +20,7 @@ sequenceDiagram
     participant G as MailGateway
     participant T as SmtpSession
     P->>S: ComposeRequest mediante adaptador y coordinador
-    S->>S: validar y obtener bloqueo de cuenta
+    S->>S: validar, obtener bloqueo y leer adjuntos
     S->>R: prepare
     R-->>S: PENDING
     S->>G: openSmtp y autenticar
@@ -62,6 +64,6 @@ Cancelar o cerrar una ventana no puede deshacer un correo que ya llegó al servi
 
 La vista Enviados consulta por IMAP la carpeta del proveedor. El registro local de `commitSent` pertenece al historial de intentos y se conserva aunque el proveedor no archive una copia. [Consulta de Enviados](../desarrollo/enviados-y-borradores.md)
 
-El mensaje saliente es texto plano UTF-8. CCO se incorpora al sobre de destinatarios, pero no a las cabeceras transmitidas. El presupuesto configurado actual es 60 s; es un límite de operación, no una promesa de entrega en ese tiempo.
+El cuerpo saliente usa texto plano UTF-8. Si hay adjuntos, `SmtpMessage` construye un `multipart/mixed` con una parte por archivo y conserva los nombres y los bytes originales. CCO se incorpora al sobre SMTP. El presupuesto de la operación es de 60 s.
 
 Fuentes: [MailSendService](../../src/main/java/com/juanpablo/evermail/service/MailSendService.java), [OutboxRepository](../../src/main/java/com/juanpablo/evermail/repository/OutboxRepository.java), [MailSessionProvider](../../src/main/java/com/juanpablo/evermail/service/MailSessionProvider.java). Pruebas: [servicios](../../src/test/java/com/juanpablo/evermail/service) y [repositorios](../../src/test/java/com/juanpablo/evermail/repository).

@@ -3,6 +3,7 @@ package com.juanpablo.evermail.application;
 import com.juanpablo.evermail.config.*;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.*;
+import com.juanpablo.evermail.service.ImageProxyClient;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
@@ -21,6 +22,7 @@ public final class ApplicationCoordinator {
     private final ExecutorService worker;
     private final ExecutorService presentationWorker = serialWorker("evermail-presentation");
     private final ExecutorService avatarWorker = serialWorker("evermail-avatars");
+    private final ExecutorService logoWorker = serialWorker("evermail-bimi");
     private final LinkedHashSet<UUID> prefetch = new LinkedHashSet<>();
     private UUID reading;
     private final int capacity;
@@ -88,7 +90,7 @@ public final class ApplicationCoordinator {
         UUID id = prefetch.removeFirst();
         Account account = session.account();
         enqueue(cancel -> {
-            backend.inbox().loadContent(account.getId(), id, Deadline.after(AppConstants.CONTENT_BUDGET));
+            backend.inbox().loadContent(account.getId(), id, Deadline.after(AppConstants.PREFETCH_BUDGET));
             return null;
         }, result -> {
             if (result.error() != null && result.error().code() != ErrorCode.MAIL_NOT_FOUND) prefetch.clear();
@@ -97,14 +99,37 @@ public final class ApplicationCoordinator {
 
     @FunctionalInterface public interface PresentationOperation<T> { T run(Deadline deadline) throws Exception; }
 
-    /** CPU/image orchestration cannot access the database or block the account worker. */
+    /** Image and logo workers share the same account lock as avatar requests during renewal. */
+    public ImageProxyClient imageProxy(SessionSnapshot expected, Deadline deadline) throws SessionException {
+        checkImageSession(expected, deadline);
+        var proxy = backend.proxy(expected.account(), deadline);
+        checkImageSession(expected, deadline);
+        return proxy;
+    }
+
+    private void checkImageSession(SessionSnapshot expected, Deadline deadline) throws SessionException {
+        deadline.check();
+        if (!expected.hasSession() || session.version() != expected.version())
+            throw new SessionException(ErrorCode.CANCELLED, "Image session changed");
+    }
+
+    /** CPU/image orchestration runs off the account worker. */
     public synchronized <T> OperationHandle<T> present(Duration budget, PresentationOperation<T> operation) {
+        return background(presentationWorker, budget, operation);
+    }
+
+    /** Logo requests have their own I/O queue so the reader can prepare images immediately. */
+    public synchronized <T> OperationHandle<T> logos(Duration budget, PresentationOperation<T> operation) {
+        return background(logoWorker, budget, operation);
+    }
+
+    private <T> OperationHandle<T> background(ExecutorService executor, Duration budget, PresentationOperation<T> operation) {
         if (!session.hasSession()) return unavailable();
         if (pending.size() >= capacity) return busy();
         Job<T> job = new Job<>(session.version(), cancel -> operation.run(Deadline.after(budget)), result -> {}, true);
         job.presentation = true;
         pending.add(job);
-        presentationWorker.execute(job);
+        executor.execute(job);
         return job;
     }
 
@@ -132,11 +157,9 @@ public final class ApplicationCoordinator {
         if (session.phase() != NEW && session.phase() != FAILED) return unavailable();
         transition(STARTING, null);
         return enqueue(cancel -> {
-            Deadline deadline = Deadline.after(AppConstants.STARTUP_BUDGET);
             if (backend == null) backend = factory.open();
             cancel.check();
-            deadline.check();
-            StartupResult result = Objects.requireNonNull(backend.start(deadline));
+            StartupResult result = Objects.requireNonNull(backend.start(Deadline.after(AppConstants.RESTORE_SESSION_BUDGET)));
             Objects.requireNonNull(result.getStatus());
             if (result.getStatus() == StartupStatus.READY || result.getStatus() == StartupStatus.OFFLINE)
                 Objects.requireNonNull(result.getAccount());
@@ -199,11 +222,13 @@ public final class ApplicationCoordinator {
         transition(CLOSED, null);
         presentationWorker.shutdown();
         avatarWorker.shutdown();
+        logoWorker.shutdown();
         worker.execute(() -> {
             OperationResult<Void> result;
             try {
                 while (!presentationWorker.awaitTermination(1, TimeUnit.SECONDS)) { /* await cancelled I/O */ }
                 while (!avatarWorker.awaitTermination(1, TimeUnit.SECONDS)) { /* wait before SQLite/keys close */ }
+                while (!logoWorker.awaitTermination(1, TimeUnit.SECONDS)) { /* await cancelled proxy requests */ }
                 if (backend != null) backend.resetAvatars();
                 if (backend != null) backend.close();
                 result = OperationResult.success(null);

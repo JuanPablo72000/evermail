@@ -4,9 +4,9 @@ Evermail es un cliente de correo de escritorio para Windows. Permite consultar t
 
 ## Instalar en Windows
 
-Evermail 1.0.1 se distribuye como un instalador para Windows 10 y 11 de 64 bits en equipos x64. El archivo generado está en `instaladores/` dentro del proyecto. [Abrir el instalador local de Evermail](instaladores/Evermail-1.0.1-windows-x64.exe)
+Evermail 1.0.2 está en pruebas como instalador para Windows 10 y 11 de 64 bits en equipos x64. El archivo generado está en `instaladores/` dentro del proyecto. [Abrir el instalador local de Evermail](instaladores/Evermail-1.0.2-windows-x64.exe)
 
-1. Abre `Evermail-1.0.1-windows-x64.exe` y pulsa **Siguiente**.
+1. Abre `Evermail-1.0.2-windows-x64.exe` y pulsa **Siguiente**.
 2. Acepta la carpeta propuesta o elige una carpeta de instalación. Pulsa **Instalar**.
 3. Deja seleccionada la opción **Abrir Evermail** y pulsa **Finalizar**. Después podrás abrirlo desde el menú Inicio.
 
@@ -14,7 +14,7 @@ El asistente instala Evermail para tu usuario de Windows e incluye Java 21, Java
 
 ### Primera apertura
 
-Elige tu proveedor en Evermail y autoriza el acceso en el navegador. La aplicación instalada admite el registro público que trae el instalador y guarda cualquier configuración privada en el perfil de Windows, cifrada con DPAPI para ese usuario. Las instalaciones nuevas pueden iniciar el flujo de Microsoft directamente. Para Gmail, el administrador de Evermail debe aprovisionar el registro de Google en el perfil. La clave del proxy de imágenes se aprovisiona del mismo modo si se usa ese servicio. [Configuración de la instalación](docs/desarrollo/configuracion-oauth.md#aplicación-instalada-en-windows)
+Elige tu proveedor y autoriza el acceso en el navegador. El instalador público 1.0.2 usa OAuth con PKCE y una sesión temporal para las imágenes externas. No necesitas preparar un archivo de configuración. Antes de distribuirlo, comprueba el acceso y la renovación de ambos proveedores y publica las rutas de sesión del proxy en Azure. El primer arranque actualiza la base al esquema 7, incompatible con Evermail 1.0.1. [Configuración de la instalación](docs/desarrollo/configuracion-oauth.md#aplicación-instalada-en-windows)
 
 ### Actualizar o reinstalar
 
@@ -35,9 +35,9 @@ La desinstalación silenciosa conserva los datos. Para solicitar su borrado expl
 - Consultar **Bandeja de Entrada**, **Enviados** y **Borradores** del proveedor. Cada carpeta muestra hasta 50 mensajes inicialmente y permite cargar otros 50. Usa **Anterior** y **Siguiente** para recorrer los mensajes cargados.
 - La próxima actualización añade búsqueda por asunto, remitente y destinatario en la carpeta activa, incluida la copia local cuando no hay conexión.
 - Leer correo en HTML saneado o texto plano. Cambia la carga automática de imágenes externas en **Configuración** o cárgalas manualmente por mensaje. Google puede mostrar fotos de remitentes que estén disponibles en tus contactos y cuya consulta hayas autorizado.
-- Redactar mensajes de texto plano y consultar el resultado del envío. Un intento interrumpido se recupera a partir de su registro local. Cuando la aceptación SMTP es incierta, Evermail evita repetir el envío automáticamente.
+- Redactar mensajes de texto plano con adjuntos y consultar el resultado del envío. Arrastra archivos desde el Explorador a cualquier punto del rectángulo **Adjuntos** o elígelos con **Adjuntar**. Puedes añadir hasta 20 archivos y 15 MiB en total por correo. Evermail recupera los intentos interrumpidos a partir de su registro local. Cuando la aceptación SMTP es incierta, Evermail evita repetir el envío automáticamente.
 
-Borradores permite consultar el contenido guardado por el proveedor. La edición de borradores remotos, los adjuntos y Calendario quedan para futuras versiones.
+Borradores permite consultar el contenido guardado por el proveedor. La edición de borradores remotos queda para futuras versiones. En el lector, pulsa **Descargar** para guardar un PDF o una imagen JPG, PNG, GIF o WebP en Descargas (hasta 25 MiB por archivo).
 
 ## Correo descargado y límite de 2 GB
 
@@ -67,7 +67,7 @@ Desde Windows, usa un JDK 21 x64 con `jlink` y `jpackage`, como Eclipse Temurin.
 .\installer\windows\build.ps1 -Compiler 'C:\ruta\a\ISCC.exe' -PublicOAuthFile .\.env
 ```
 
-El script genera `instaladores/Evermail-1.0.1-windows-x64.exe` a partir de la versión de Gradle. `-PublicOAuthFile` toma solo los identificadores públicos y los puertos locales del archivo indicado. Puedes añadir `-Offline` cuando la caché de Gradle ya tenga las dependencias. El ejecutable se puede compartir por separado para instalar Evermail en otro equipo.
+El script genera `instaladores/Evermail-1.0.2-windows-x64.exe` a partir de la versión de Gradle. `-PublicOAuthFile` toma solo los identificadores públicos y los puertos locales del archivo indicado. Puedes añadir `-Offline` cuando la caché de Gradle ya tenga las dependencias. El ejecutable se puede compartir por separado para instalar Evermail en otro equipo.
 
 ## Documentación
 

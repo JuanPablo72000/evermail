@@ -34,11 +34,9 @@ class StartupServiceTest {
     private StartupService service() {
         DatabaseMigrator migrator = new DatabaseMigrator(null) {
             @Override public void migrate() throws EvermailException { step("migrate"); }
-        };
-        LegacyImporter legacy = new LegacyImporter(null, null, null, null) {
-            @Override public void importAccounts(Deadline deadline) throws EvermailException {
+            @Override public void finishArchive(Deadline deadline) throws EvermailException {
                 receivedBudgets.add(deadline);
-                step("legacy");
+                step("archive");
             }
         };
         AccountRepository repository = new AccountRepository(null, null, null) {
@@ -64,7 +62,7 @@ class StartupServiceTest {
                 step("outbox:" + id);
             }
         };
-        return new StartupService(migrator, legacy, repository, auth, sender);
+        return new StartupService(migrator, repository, auth, sender);
     }
 
     @Test
@@ -73,7 +71,7 @@ class StartupServiceTest {
         Account reauth = account(AccountStatus.REAUTH_REQUIRED);
         accounts.addAll(List.of(active, reauth, account(AccountStatus.PROVISIONING), account(AccountStatus.DISCONNECTING)));
         assertEquals(StartupStatus.LOGIN_REQUIRED, service().start(clock.deadline()).getStatus());
-        assertEquals(List.of("migrate", "lifecycle", "legacy", "accounts",
+        assertEquals(List.of("migrate", "lifecycle", "archive", "accounts",
                 "outbox:" + active.getId(), "outbox:" + reauth.getId(), "restore"), calls);
         assertEquals(5, receivedBudgets.size());
         receivedBudgets.forEach(deadline -> assertSame(clock.deadline(), deadline));
@@ -88,7 +86,7 @@ class StartupServiceTest {
     }
 
     @Test
-    void lifecycleExhaustionPreventsLegacyImport() {
+    void lifecycleExhaustionPreventsArchiveMigration() {
         expireAfter = "lifecycle";
         assertThrows(SessionException.class, () -> service().start(clock.deadline()));
         assertEquals(List.of("migrate", "lifecycle"), calls);
@@ -100,7 +98,7 @@ class StartupServiceTest {
         accounts.addAll(List.of(first, account(AccountStatus.ACTIVE)));
         expireAfter = "outbox:" + first.getId();
         assertThrows(SessionException.class, () -> service().start(clock.deadline()));
-        assertEquals(List.of("migrate", "lifecycle", "legacy", "accounts", expireAfter), calls);
+        assertEquals(List.of("migrate", "lifecycle", "archive", "accounts", expireAfter), calls);
     }
 
     @Test

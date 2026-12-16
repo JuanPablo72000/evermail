@@ -40,7 +40,9 @@ Logout marca DISCONNECTING antes de retirar clave y datos. Esto evita que una cu
 
 ## Migración y limpieza
 
-El esquema activo tiene versión 5. La v3 añade fotos de remitentes, la v4 incorpora la migración reanudable de metadatos y la v5 separa identidades y cursores por carpeta. La migración desde versión 1 añade `body_format` sin reescribir el contenido. Cuando detecta el esquema legado, `DatabaseMigrator` conserva tablas renombradas como `legacy_*`; `LegacyImporter` importa cuentas y permite consultar correo archivado. No inventa UID ni incorpora automáticamente esos correos a la nueva bandeja.
+El esquema 7 conserva los cuerpos de las cuentas actuales. Los nuevos mensajes recibidos y enviados comparten un formato cifrado. Las copias anteriores se interpretan al leerlas. Las aplicaciones que admiten hasta el esquema 6 rechazan la nueva base.
+
+Cuando existe correo del prototipo sin UID, la migración recupera las cuentas y convierte los mensajes de uno en uno. Cada encabezado y cuerpo queda cifrado y vinculado a la cuenta en `archived_mail`, separado de la paginación IMAP. Si se interrumpe, el siguiente arranque omite los registros ya convertidos. El esquema pasa a 7 al comprobar la cobertura del archivo. Si las tablas originales contienen estructuras adicionales, como borradores o adjuntos antiguos, se conservan para evitar pérdidas. Cerrar sesión retira los registros de esa cuenta y sus claves.
 
 `SqliteStorage` usa journal DELETE, temporales SQL en memoria, `auto_vacuum=FULL` y `max_page_count`. La conversión de una base anterior con VACUUM necesita espacio de trabajo. `StorageBudget` mide instalación y datos. `TransactionManager` reserva y, cuando es necesario, retira fotos y cuerpos remotos. El lector activo y las reservas vigentes protegen cuerpos durante la operación. El límite total es de 2.000.000.000 bytes.
 

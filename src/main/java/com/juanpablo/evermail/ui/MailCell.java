@@ -56,16 +56,26 @@ final class MailCell extends ListCell<MailHeader> {
         }
         String name = mail.getSenderName() == null || mail.getSenderName().isBlank() ? mail.getSenderEmail() : mail.getSenderName();
         sender.setText(name);
-        if (!AvatarImage.showBrand(avatar, logos.apply(mail.getId()))) {
-            AvatarImage.show(avatar, name, photos.apply(AvatarPhoto.address(mail.getSenderEmail())));
+        if (!renderAvatar(mail, name)) {
             requestPhoto.accept(mail.getSenderEmail());
-            requestLogo.accept(mail.getId());
         }
+        requestLogo.accept(mail.getId());
         subject.setText(mail.getSubject().isBlank() ? "(Sin asunto)" : mail.getSubject());
         preview.setText(mail.isRead() ? "Leído" : "Sin leer");
         date.setText(mail.getOccurredAt() == null ? "" : MAIL_DATE
                 .withZone(ZoneId.systemDefault()).format(mail.getOccurredAt()));
         row.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("read"), mail.isRead());
         setGraphic(row);
+    }
+
+    void refreshAvatar() {
+        MailHeader mail = getItem();
+        if (mail != null && !isEmpty()) renderAvatar(mail, sender.getText());
+    }
+
+    private boolean renderAvatar(MailHeader mail, String name) {
+        if (AvatarImage.showBrand(avatar, logos.apply(mail.getId()))) return true;
+        AvatarImage.show(avatar, name, photos.apply(AvatarPhoto.address(mail.getSenderEmail())));
+        return false;
     }
 }

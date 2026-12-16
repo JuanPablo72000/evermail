@@ -33,7 +33,7 @@ class MailboxServiceTest extends BackendFixture {
                 };
             }
         };
-        var service = new InboxService(transport, mails, coordinator, () -> false);
+        var service = new InboxService(transport, mails, coordinator);
         for (MailFolder folder : List.of(MailFolder.SENT, MailFolder.DRAFTS)) {
             var page = service.refreshMailbox(account.getId(), folder, budget());
             assertEquals(1, page.getItems().size());

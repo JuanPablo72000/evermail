@@ -1,6 +1,9 @@
 package com.juanpablo.evermail.repository;
 
 import com.juanpablo.evermail.exception.*;
+import com.juanpablo.evermail.config.Deadline;
+import com.juanpablo.evermail.service.KeyStoreService;
+import com.juanpablo.evermail.util.SecurityUtil;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -10,16 +13,41 @@ import java.util.List;
 /** Upgrades SQLite structure before account recovery and per-record metadata migration. */
 public class DatabaseMigrator {
     private final TransactionManager transactions;
-    private static final int VERSION = 5;
+    private static final int VERSION = 7;
+    private boolean pendingArchive;
+
+    private final SecurityUtil security;
+    private final KeyStoreService keys;
+
+    public void finishArchive(Deadline deadline) throws EvermailException {
+        deadline.check();
+        if (!pendingArchive) return;
+        new ArchiveMigration(transactions, security, keys).convert(deadline);
+        deadline.check();
+        transactions.write(c -> {
+            ArchiveMigration.finish(c);
+            try (var statement = c.createStatement()) {
+                statement.execute("PRAGMA user_version=" + VERSION);
+            }
+            return null;
+        });
+        pendingArchive = false;
+    }
 
     public DatabaseMigrator(TransactionManager transactions) {
+        this(transactions, null, null);
+    }
+
+    public DatabaseMigrator(TransactionManager transactions, SecurityUtil security, KeyStoreService keys) {
+        this.security = security;
+        this.keys = keys;
         this.transactions = transactions;
     }
 
     /** Upgrades the structural schema and user_version in one transaction. The subsequent metadata pass runs separately against account keys. */
     public void migrate() throws EvermailException {
         try {
-            transactions.write(connection -> {
+            pendingArchive = transactions.write(connection -> {
                 try (var statement = connection.createStatement()) {
                     int version;
                     try (var result = statement.executeQuery("PRAGMA user_version")) {
@@ -30,7 +58,7 @@ public class DatabaseMigrator {
                         throw new DatabaseException(ErrorCode.DB_MIGRATION_FAILED, "Database was created by a newer application");
                     }
                     if (version == VERSION) {
-                        return null;
+                        return false;
                     }
                     if (version == 1) {
                         statement.execute("ALTER TABLE mail ADD COLUMN body_format INTEGER NOT NULL DEFAULT 0 CHECK (body_format IN (0, 1))");
@@ -68,9 +96,10 @@ public class DatabaseMigrator {
                         executeScript(statement, "/db/migrate-mailbox-v5.sql");
                     }
                     executeScript(statement, "/db/schema.sql");
-                    statement.execute("PRAGMA user_version=" + VERSION);
+                    boolean pending = ArchiveMigration.prepare(connection);
+                    statement.execute("PRAGMA user_version=" + (pending ? 6 : VERSION));
+                    return pending;
                 }
-                return null;
             });
         } catch (EvermailException e) {
             throw e;

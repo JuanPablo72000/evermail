@@ -75,6 +75,45 @@ class BimiIndicatorTest {
         headers.set(2, new Header("Authentication-Results", "mx.google.com; dmarc=fail header.from=uber.com"));
         assertNull(BimiIndicator.gmail(Collections.enumeration(headers), ACCOUNT, "receipts@uber.com", deadline()));
     }
+
+    @Test void acceptsFlatGeometryFromCommonSvgExporters() throws Exception {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 96 96">
+                  <circle id="background" cx="48" cy="48" r="40" fill="black"/>
+                  <ellipse cx="48" cy="48" rx="10" ry="20" fill="white"/>
+                  <polygon id="mark" points="38,48 58,48 48,68" fill="#8541ba"/>
+                </svg>
+                """;
+        assertEquals(3, BimiIndicator.publishedArtwork(svg.getBytes(StandardCharsets.UTF_8), deadline()).paths().size());
+        assertNull(BimiIndicator.publishedArtwork(svg.replace("38,48", "L38,48").getBytes(StandardCharsets.UTF_8), deadline()));
+    }
+
+    @Test void acceptsOnlyBoundedLocalLinearGradients() throws Exception {
+        String gradient = """
+                <linearGradient id="color" x1="25%" y1="1" x2="0.75" y2="0">
+                  <stop offset="0" stop-color="#1378a8"/>
+                  <stop offset="50%" stop-color="#153d70" stop-opacity="75%"/>
+                  <stop offset="1" stop-color="#1a2432"/>
+                </linearGradient>
+                """;
+        String svg = LOGO.replace("fill=\"#8541ba\"", "fill=\"url(#color)\"");
+        for (String definitions : List.of(gradient, "<defs>" + gradient + "</defs>")) {
+            BimiLogo artwork = BimiIndicator.publishedArtwork(svg.replace("<title>", definitions + "<title>")
+                    .getBytes(StandardCharsets.UTF_8), deadline());
+            assertNotNull(artwork);
+            assertEquals(new BimiLogo.LinearGradient(0.25, 1, 0.75, 0, List.of(
+                    new BimiLogo.Stop(0, "#1378a8", 1), new BimiLogo.Stop(0.5, "#153d70", 0.75),
+                    new BimiLogo.Stop(1, "#1a2432", 1))), artwork.paths().getFirst().gradient());
+        }
+        for (String invalid : List.of(
+                svg,
+                svg.replace("url(#color)", "url(https://example.invalid/paint.svg#color)"),
+                svg.replace("<title>", gradient.replace("id=\"color\"", "id=\"color\" href=\"#other\"") + "<title>"),
+                svg.replace("<title>", gradient.replace("offset=\"50%\"", "offset=\"20\"") + "<title>"),
+                svg.replace("<title>", gradient.replace("</linearGradient>", "<stop offset=\"1\"/>".repeat(16) + "</linearGradient>") + "<title>"))) {
+            assertNull(BimiIndicator.publishedArtwork(invalid.getBytes(StandardCharsets.UTF_8), deadline()));
+        }
+    }
     @Test void receiptIgnoresNestedTlsCommentsAndRejectsFakeReceiverInsideAComment() throws Exception {
         var headers = evidence(LOGO);
         headers.set(1, new Header("Received", "from outbound.brand.example (valid (localized detail)) by mx.google.com"

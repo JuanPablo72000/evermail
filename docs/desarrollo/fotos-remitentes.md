@@ -1,10 +1,14 @@
-# Fotos de remitentes de Google
+# Fotos de perfil y de remitentes de Google
+
+La barra lateral muestra la foto de tu cuenta de Google. Evermail consulta
+tu perfil directamente, aunque no tengas tu propia dirección en los contactos.
+Si usas la imagen predeterminada de Google o la foto no está disponible,
+verás tu inicial. Las cuentas de Microsoft conservan la inicial.
 
 Evermail muestra las fotos disponibles de los remitentes en la bandeja y en el
 lector. Si no hay foto, aparece la inicial. Esta función consulta los contactos
 guardados y «Otros contactos» de tu cuenta de Google; no permite obtener la foto
 de cualquier dirección ni reproduce necesariamente todas las fotos de Gmail.
-La foto de tu propia cuenta en la barra lateral y Microsoft siguen pendientes.
 
 ## Activación
 
@@ -18,13 +22,14 @@ acepta los permisos en Google. No necesitas cerrar sesión ni borrar tu cuenta.
 No hay credenciales ni variables nuevas que completar en `.env`. Reutilizamos
 el cliente OAuth del proyecto. Añadir los permisos en la consola no los concede
 por sí solo al token guardado: también debes aceptar la nueva autorización.
-Si no aceptas contactos, puedes continuar usando el correo con iniciales.
+Si no aceptas contactos, puedes continuar usando el correo. Tu propia foto
+depende del permiso de perfil que Evermail ya solicita al iniciar sesión.
 
 ## Comportamiento y límites
 
-- Solo se descargan las fotos de remitentes solicitados por las filas visibles
-  o el lector. Una cola de hasta 100 direcciones y un trabajador independiente
-  evitan ocupar el trabajador de descarga de correos.
+- La foto de tu cuenta tiene prioridad en la cola. Las filas visibles y el
+  lector pueden solicitar fotos de hasta 100 remitentes en espera. Un trabajador
+  independiente se ocupa de las fotos mientras se descargan los correos.
 - Se solicitan únicamente direcciones y fotos. Se compara la dirección completa,
   sin eliminar puntos ni etiquetas `+`. Las fotos predeterminadas se omiten.
 - Cada directorio de Google se pagina hasta 10 páginas de 1.000 contactos, con un
@@ -82,7 +87,7 @@ Evermail solicita los indicadores BIMI en segundo plano conforme aparecen las fi
 
 Esta integración utiliza los indicadores incrustados en `BIMI-Indicator`. La lectura usa la conexión IMAPS autenticada de Gmail y pide solo las cabeceras necesarias con `BODY.PEEK`. El resultado de `mx.google.com` debe corresponder a la entrega SMTP de la cuenta activa, con un remitente único, DMARC y BIMI aprobados para su dominio exacto, validación de la autoridad y un sufijo SHA-256 de al menos 128 bits que coincida con el indicador. Una cabecera duplicada o un resultado ambiguo hace que se conserve el respaldo. La confianza en los resultados de la entrega depende del servidor receptor. El logo funciona como avatar visual.
 
-Evermail dibuja una miniatura de 96×96 con trazados estáticos de un subconjunto de SVG. La entrada XML tiene deshabilitadas las entidades externas y se aplican límites de bytes, profundidad, segmentos y consultas. Las imágenes vinculadas, las referencias externas, los scripts, las animaciones y los estilos quedan fuera del perfil admitido. El cliente solicita el indicador únicamente al servidor IMAP y omite `BIMI-Location`. El logo tiene una caché acotada en RAM por mensaje y las miniaturas se comparten por contenido. Salir de la bandeja cancela las consultas pendientes.
+Evermail dibuja una miniatura de 64×64 con trazados, formas estáticas y degradados lineales del mismo SVG. La entrada XML tiene deshabilitadas las entidades externas y se aplican límites de bytes, profundidad, segmentos, degradados y consultas. Las imágenes vinculadas, las referencias externas, los scripts, las animaciones y los estilos quedan fuera del perfil admitido. El cliente solicita el indicador incrustado al servidor IMAP y omite `BIMI-Location`. Las miniaturas se comparten por contenido en una caché acotada. La llegada de un logo solo cambia el avatar de las filas correspondientes. Salir de la bandeja cancela las consultas pendientes.
 
 La modalidad incrustada utiliza el indicador y la validación que Gmail entrega en las cabeceras de IMAP. Las cuentas de Microsoft presentan la inicial del remitente.
 
@@ -92,8 +97,8 @@ La modalidad incrustada utiliza el indicador y la validación que Gmail entrega 
 
 Cuando la entrega de Gmail acredita DMARC para el dominio exacto del remitente, Evermail utiliza un indicador BIMI incrustado válido o consulta el registro público `default._bimi` por medio del proxy configurado. El proxy recibe el dominio, consulta BIMI y la política DMARC, y obtiene el SVG publicado mediante HTTPS. La búsqueda de varias filas comparte consultas de cabeceras y reutiliza resultados por dominio. El archivo pasa por el mismo análisis restringido de trazados que un indicador incrustado.
 
-La modalidad de descubrimiento admite el selector predeterminado, un registro DMARC del dominio en cuarentena o rechazo y un registro BIMI con una URL de logo `l=`. Presenta el indicador publicado como avatar. La validación de certificados de marca y los registros que publican exclusivamente un documento `a=` quedan fuera de esta modalidad. Ante una publicación ausente, un fallo o un formato incompatible, se muestran la foto del contacto o las iniciales.
+El descubrimiento usa el selector predeterminado. Cuando el subdominio del remitente carece de registro BIMI, el proxy consulta el dominio organizacional según la lista de sufijos públicos, incluidos los sufijos de servicios compartidos. Para mostrar el indicador se requiere una política DMARC de cuarentena o rechazo y una URL de logo `l=`. Un registro local que declina publicar se respeta. El indicador publicado se muestra como avatar. Los registros con solo `a=` y la validación de certificados de marca quedan fuera de esta modalidad. Ante una publicación ausente, un fallo o un formato incompatible, se muestran la foto del contacto o las iniciales.
 
-La descarga automática requiere la versión del proxy que acepta `bimiDomain` en el endpoint de imágenes existente. Reutiliza la URL y clave ya configuradas. El proxy restringe los destinos a HTTPS público sin redirecciones y limita la respuesta BIMI a 32 KiB. Evermail limita la cola, conserva temporalmente los resultados y cancela las solicitudes al salir de la bandeja.
+La descarga automática requiere la versión del proxy que acepta `bimiDomain` en el endpoint de imágenes existente. Reutiliza la URL y clave ya configuradas. El proxy restringe los destinos a HTTPS público sin redirecciones y limita la respuesta BIMI a 32 KiB. Evermail mantiene hasta dos consultas de logos simultáneas en su propio hilo de trabajo y entrega cada resultado disponible sin esperar al resto del lote. También conserva temporalmente los resultados para evitar repetir consultas al desplazarse.
 
 La comprobación de cabeceras `gradlew.bat diagnoseAvatars --args=--bimi` compara las consultas IMAP individuales y agrupadas con una muestra de solo lectura. Los recuentos cubren mensajería y los dominios aptos para consulta, sin revelar direcciones, cuerpos o credenciales. [Descubrimiento y validación BIMI](https://datatracker.ietf.org/doc/html/draft-brand-indicators-for-message-identification)

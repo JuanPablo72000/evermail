@@ -117,9 +117,9 @@ classDiagram
         -String plainText
         -String html
         -boolean blockedRemoteImages
-        -boolean legacyTextOnly
+        -Coverage coverage
         -List recipients
-        -boolean legacyImageReferences
+        -List attachments
     }
     class Recipient {
         -String email
@@ -209,7 +209,7 @@ classDiagram
 
 Los tipos `Remote*` proceden de IMAP y no tienen el UUID de un correo local. El repositorio vincula `RemoteMailId` (carpeta lógica, nombre remoto, UIDVALIDITY y UID) con la cuenta y el UUID local. `InboxCursor` incluye cuenta, carpeta lógica, nombre remoto, generación y límite exclusivo de UID: no es un número de página intercambiable entre buzones.
 
-`bodyCached` indica disponibilidad del cuerpo; no garantiza imágenes externas descargadas. `legacyTextOnly` permite identificar cuerpos antiguos en texto, y `legacyImageReferences` señala HTML cuyo sobre tiene referencias anteriores a la versión 2. `MailPresentation` es un resultado para mostrar, no una tabla persistente.
+`bodyCached` indica disponibilidad del cuerpo; no garantiza imágenes externas descargadas. `coverage` distingue el contenido completo, el texto que requiere recuperación manual y las copias sin recursos o adjuntos catalogados. `MailPresentation` es un resultado para mostrar, no una tabla persistente.
 
 ## Composición y envío
 

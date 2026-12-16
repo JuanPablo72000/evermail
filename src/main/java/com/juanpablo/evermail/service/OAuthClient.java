@@ -190,7 +190,8 @@ public class OAuthClient implements OAuthGateway {
     private Map<String, String> clientParameters(ProviderConfig config) {
         Map<String, String> parameters = new LinkedHashMap<>();
         parameters.put("client_id", config.getClientId());
-        if (config.getProvider().requiresClientSecret()) {
+        if (config.getProvider() == OAuthProvider.GOOGLE && config.getClientSecret() != null
+                && !config.getClientSecret().isBlank()) {
             parameters.put("client_secret", config.getClientSecret());
         }
         return parameters;
@@ -248,7 +249,9 @@ public class OAuthClient implements OAuthGateway {
             if (access.isBlank() || seconds <= 0 || seconds > 86400 * 30) {
                 throw new IllegalArgumentException();
             }
-            return new OAuthCredentials(access, refresh, Instant.now(clock).plusSeconds(seconds));
+            String proof = json.has("id_token") && json.get("id_token").isJsonPrimitive()
+                    ? json.get("id_token").getAsString() : null;
+            return new OAuthCredentials(access, refresh, Instant.now(clock).plusSeconds(seconds), proof);
         } catch (Exception e) {
             throw new OAuthAuthenticationException(ErrorCode.OAUTH_TOKEN_INVALID, "Invalid token response");
         }

@@ -10,7 +10,6 @@
 <AnimatedButton fx:id="inboxButton" text="Bandeja de Entrada" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="inbox"/></graphic></AnimatedButton>
 <AnimatedButton fx:id="sentButton" text="Enviados" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="send"/></graphic></AnimatedButton>
 <AnimatedButton fx:id="draftsButton" text="Borradores" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="draft"/></graphic></AnimatedButton>
-<AnimatedButton fx:id="calendarButton" text="Calendario" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="calendar"/></graphic></AnimatedButton>
 <AnimatedButton fx:id="settingsButton" text="Configuración" styleClass="button,nav-button" maxWidth="Infinity"><graphic><MailIcon kind="settings"/></graphic></AnimatedButton>
 </VBox><Separator/><Region minHeight="0" VBox.vgrow="ALWAYS"/>
 <VBox styleClass="profile-footer" minWidth="0">

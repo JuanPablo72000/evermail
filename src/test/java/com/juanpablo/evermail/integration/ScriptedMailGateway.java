@@ -74,7 +74,7 @@ final class ScriptedMailGateway implements MailGateway {
     public SmtpSession openSmtp(UUID accountId, Deadline deadline) {
         activeSessions.incrementAndGet();
         return new SmtpSession() {
-            public Outcome submit(OutboxMessage message, Deadline budget) throws EvermailException {
+            public Outcome submit(OutboxMessage message, List<OutgoingAttachment> attachments, Deadline budget) throws EvermailException {
                 submitted = message;
                 submissions.incrementAndGet();
                 if (loseAcknowledgement) throw new MailSendException(ErrorCode.NETWORK_TIMEOUT, "SMTP acknowledgement lost");

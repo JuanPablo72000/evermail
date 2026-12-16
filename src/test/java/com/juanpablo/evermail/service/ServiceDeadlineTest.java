@@ -28,10 +28,10 @@ class ServiceDeadlineTest extends BackendFixture {
     }
 
     @Test
-    void expiredLegacyImportDoesNotAccessStorage() {
+    void expiredArchiveMigrationDoesNotAccessStorage() {
         clock.expire();
-        LegacyImporter importer = new LegacyImporter(null, null, null, null);
-        assertThrows(SessionException.class, () -> importer.importAccounts(clock.deadline()));
+        DatabaseMigrator migrator = new DatabaseMigrator(null);
+        assertThrows(SessionException.class, () -> migrator.finishArchive(clock.deadline()));
     }
 
     @Test

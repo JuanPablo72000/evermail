@@ -7,6 +7,7 @@ import com.juanpablo.evermail.service.MailPresentationService;
 import com.juanpablo.evermail.service.PublishedBimiLogos;
 import java.util.*;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Consumer;
 
 /** Routes view requests to the current session and schedules prefetch only for the mailbox revision that produced the page. */
 public final class CoordinatedPresentationBackend implements PresentationBackend {
@@ -65,29 +66,41 @@ public final class CoordinatedPresentationBackend implements PresentationBackend
         return Optional.of(coordinator.avatar(email));
     }
     public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds) {
+        return bimi(mailIds, ignored -> {});
+    }
+    public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds, Consumer<Map<UUID, SenderLogo>> progress) {
         SessionSnapshot snapshot = session();
         if (snapshot.phase() != SessionSnapshot.Phase.READY || snapshot.account().getProvider() != OAuthProvider.GOOGLE)
             return Optional.empty();
-        return Optional.of(coordinator.present(java.time.Duration.ofSeconds(11), deadline -> {
+        return Optional.of(coordinator.logos(java.time.Duration.ofSeconds(22), deadline -> {
             deadline.check();
             if (session().version() != snapshot.version()) return Map.of();
             OperationHandle<Map<UUID, SenderLogo>> headers = coordinator.submit(java.time.Duration.ofSeconds(3), (b, a, d) ->
                     a.getId().equals(snapshot.account().getId()) ? b.inbox().loadBimi(a.getId(), mailIds, d) : Map.of());
             try {
                 var verified = headers.result().toCompletableFuture()
-                        .get(Math.min(4000, deadline.remainingMillis()), java.util.concurrent.TimeUnit.MILLISECONDS);
+                        .get(Math.min(9000, deadline.remainingMillis()), java.util.concurrent.TimeUnit.MILLISECONDS);
                 deadline.check();
-                if (!verified.succeeded() || session().version() != snapshot.version()) return Map.of();
-                return bimiLogos.resolve(verified.value(), deadline);
+                if (!verified.succeeded()) throw new com.juanpablo.evermail.exception.SessionException(
+                        verified.error().code(), "Could not check sender authentication");
+                if (session().version() != snapshot.version()) return Map.of();
+                return bimiLogos.resolve(verified.value(), deadline, progress,
+                        () -> coordinator.imageProxy(snapshot, deadline));
             } finally {
                 headers.cancel();
             }
         }));
     }
+    public OperationHandle<String> download(UUID mailId, MailAttachment file) {
+        return coordinator.submit(java.time.Duration.ofSeconds(90),
+                (b, a, d) -> b.inbox().download(a.getId(), mailId, file, d));
+    }
+
+    @Override
     public OperationHandle<MailPresentation> content(UUID mailId) {
         OperationHandle<MailPresentation> task = coordinator.submit(AppConstants.CONTENT_BUDGET, (b, a, d) -> {
             MailContent content = b.inbox().loadContent(a.getId(), mailId, d);
-            MailPresentation presentation = presentations.prepareWithoutImages(content, d);
+            MailPresentation presentation = presentations.prepareInitial(content, d);
             b.inbox().markRead(a.getId(), mailId);
             d.check();
             return presentation;
@@ -101,8 +114,9 @@ public final class CoordinatedPresentationBackend implements PresentationBackend
     public Optional<OperationHandle<MailPresentation>> images(MailContent content,
             java.util.function.Consumer<MailPresentation> progress) {
         if (content.getHtml() == null) return Optional.empty();
+        var snapshot = session();
         return Optional.of(coordinator.present(AppConstants.CONTENT_BUDGET,
-                d -> presentations.prepare(content, d, progress)));
+                d -> presentations.prepare(content, d, progress, coordinator.imageProxy(snapshot, d))));
     }
     public OperationHandle<SendResult> send(UUID submissionId, ComposeDraft draft) {
         return coordinator.submit(AppConstants.SEND_BUDGET,

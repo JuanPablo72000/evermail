@@ -7,7 +7,7 @@
 | Qué hace la aplicación, cómo configurarla y dónde empezar a leer el código | [Español](manual/es.md) · [English](manual/en.md) |
 | JDK, dependencias, lenguajes, herramientas y versiones | [Inventario bilingüe](manual/tecnologias.md) |
 | Qué clase interviene en un flujo | [Mapa de paquetes](arquitectura/README.md) · [Flujos de la ventana](desarrollo/flujos-evermail.md) |
-| Campos, claves y relaciones del esquema 5 | [Modelo entidad-relación y diccionario](datos/diagramas/er-diagram.md) |
+| Campos, claves y relaciones del esquema 6 | [Modelo entidad-relación y diccionario](datos/diagramas/er-diagram.md) |
 | Tipos, firmas y contratos Java | Ejecutar `.\gradlew.bat javadoc` y abrir la referencia en [español](../build/docs/javadoc/index.html) o [inglés](../build/docs/javadoc/en/index.html) |
 | Alcance, pruebas y funciones aplazadas | [Requisitos](requisitos/requisitos-del-sistema.md) · [Integración](pruebas/integracion.md) · [Pendientes](requisitos/pendientes-versiones.md) |
 
@@ -32,6 +32,7 @@
 
 - [Configurar OAuth y ejecutar la aplicación](desarrollo/configuracion-oauth.md)
 - [Enviados y Borradores](desarrollo/enviados-y-borradores.md)
+- [Adjuntos, envío y recuperación](arquitectura/envio-y-recuperacion.md)
 - [Fotos de remitentes](desarrollo/fotos-remitentes.md)
 - [Configuración de imágenes externas](desarrollo/configuracion-imagenes.md)
 - [Configurar el proxy de imágenes](desarrollo/proxy-imagenes.md)

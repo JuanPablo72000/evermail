@@ -47,7 +47,7 @@ classDiagram
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | MailWindow                                    | Carga vistas, conecta acciones, representa estado y coordina el cierre; mantiene la lógica de sesión fuera de FXML. |
 | SafeMailBody                                  | Alterna HTML/texto y aplica actualizaciones al DOM saneado sin recargar todo el documento por cada imagen.          |
-| ComposeController                             | Revela y restablece CC/CCO; no autentica ni envía correo.                                                           |
+| ComposeController                             | Maneja CC/CCO, el selector y el arrastre en todo el rectángulo de adjuntos. Presenta cada archivo como una tarjeta. |
 | ViewController, ResponsiveGrid, ReaderDetails | Ajustan tipografía y distribución al espacio disponible.                                                            |
 | MailCell                                      | Representa una fila de la carpeta activa y pide la foto de su remitente cuando corresponde.                                                                       |
 | AnimatedButton                                | Anima interacción; admite reducir movimiento.                                                                       |

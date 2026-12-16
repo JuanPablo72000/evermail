@@ -5,6 +5,17 @@
 .compose .text-field { -fx-font-size: 1.1em; -fx-font-family: "Inter SemiBold"; -fx-font-weight: normal; -fx-pref-height: 2.09091em; }
 .compose-actions { -fx-hgap: 5.95em; -fx-vgap: 0.4em; -fx-alignment: center; }
 .compose-actions .button { -fx-min-width: 6.25em; -fx-pref-height: 2.08333em; }
-.attachment-space { -fx-background-color: #56505d; -fx-background-radius: 0.6em; -fx-min-height: 3.75em; -fx-pref-height: 3.75em; }
+.attachment-space { -fx-background-color: #56505d; -fx-background-radius: 0.6em; -fx-border-color: transparent; -fx-border-radius: 0.6em; -fx-padding: 0.25em 0.45em; -fx-spacing: 0.55em; -fx-alignment: center-left; -fx-min-height: 6.3em; -fx-pref-height: 6.3em; }
+.attachment-space:file-drag { -fx-background-color: #5c496c; -fx-border-color: #e2caff; }
+.attachment-hint { -fx-font-size: 1.15em; -fx-text-fill: rgba(235,226,240,0.86); -fx-padding: 0 0.4em; }
+.attachment-cards { -fx-spacing: 0.55em; }
+.attachment-card, .button.attachment-add { -fx-min-width: 5.15em; -fx-pref-width: 5.15em; -fx-max-width: 5.15em; -fx-min-height: 5.15em; -fx-pref-height: 5.15em; -fx-max-height: 5.15em; -fx-background-radius: 0.45em; }
+.attachment-card { -fx-background-color: #302637; -fx-padding: 0.23em; }
+.attachment-filename { -fx-font-size: 0.73em; -fx-alignment: center; -fx-padding: 0 0.3em; }
+.button.attachment-add { -fx-font-size: 1em; -fx-text-fill: #f3eaf8; -fx-background-color: #413649; -fx-border-color: #a49aaf; -fx-border-radius: 0.45em; -fx-padding: 0; -fx-graphic-text-gap: 0; }
+.button.attachment-add:hover, .button.attachment-add:focused { -fx-background-color: #51425e; -fx-border-color: #e2caff; }
+.attachment-plus { -fx-font-size: 1.55em; -fx-text-fill: #e2caff; }
+.button.remove-attachment { -fx-font-size: 1em; -fx-text-fill: #eadec9; -fx-background-color: #45374e; -fx-border-color: transparent; -fx-min-width: 1.45em; -fx-min-height: 1.45em; -fx-padding: 0; }
+.button.remove-attachment:hover, .button.remove-attachment:focused { -fx-background-color: #685578; -fx-border-color: #e2caff; }
 .compose-footer { -fx-spacing: 0.6em; -fx-alignment: center-left; -fx-padding: 0.45em 0 0; }
 .compose-footer .button { -fx-font-size: 1.4em; -fx-min-width: 5.35714em; -fx-pref-height: 1.78571em; }

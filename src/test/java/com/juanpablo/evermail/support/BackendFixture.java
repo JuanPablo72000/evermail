@@ -121,6 +121,7 @@ public abstract class BackendFixture {
         public SmtpSession.Outcome outcome = SmtpSession.Outcome.ACCEPTED;
         public boolean throwDuringSend;
         public Runnable afterSubmission = () -> {};
+        public List<OutgoingAttachment> lastAttachments = List.of();
         public RemoteInboxPage remotePage;
         public RemoteMailContent remoteContent = new RemoteMailContent("Downloaded", List.of());
         public boolean failContent;
@@ -130,8 +131,9 @@ public abstract class BackendFixture {
         public SmtpSession openSmtp(UUID id, Deadline deadline) {
             return new SmtpSession() {
                 @Override
-                public Outcome submit(OutboxMessage message, Deadline ignored) throws EvermailException {
+                public Outcome submit(OutboxMessage message, List<OutgoingAttachment> attachments, Deadline ignored) throws EvermailException {
                     submissions.incrementAndGet();
+                    lastAttachments = attachments;
                     afterSubmission.run();
                     if (throwDuringSend) {
                         throw new MailSendException(ErrorCode.NETWORK_TIMEOUT, "Response lost");

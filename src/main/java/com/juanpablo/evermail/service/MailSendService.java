@@ -4,6 +4,7 @@ import com.juanpablo.evermail.config.*;
 import com.juanpablo.evermail.exception.*;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.repository.OutboxRepository;
+import java.util.List;
 import java.util.UUID;
 
 /** Coordinates the durable outbox and SMTP transport across the point where delivery becomes uncertain. */
@@ -21,10 +22,13 @@ public class MailSendService {
     }
 
     /**
-     * Sends a validated submission under its account lock. Inspect the returned delivery state before offering another attempt.
+     * Sends a validated submission under its account lock.
+     * Reads the selected files before opening SMTP and records an encrypted fingerprint for retry validation.
+     * Inspect the returned delivery state before offering another attempt.
      * @param request message and stable ID for this submission
      * @param deadline shared time budget for preparation, SMTP and local recording
      * @return the delivery state known after this attempt, including uncertain outcomes
+     * @see com.juanpablo.evermail.ui.ComposeController
      */
     public SendResult send(ComposeRequest request, Deadline deadline) throws EvermailException {
         deadline.check();
@@ -35,7 +39,8 @@ public class MailSendService {
     private SendResult deliver(ComposeRequest request, Deadline deadline) throws EvermailException {
         UUID accountId = request.getAccountId();
         UUID id = request.getSubmissionId();
-        OutboxMessage message = outbox.prepare(request);
+        List<OutgoingAttachment> attachments = OutgoingAttachment.readAll(request.getAttachments(), deadline);
+        OutboxMessage message = outbox.prepare(request, OutgoingAttachment.fingerprint(attachments));
         if (message.getState() == DeliveryState.ACCEPTED || message.getState() == DeliveryState.RECORDED) {
             return outbox.commitSent(accountId, id);
         }
@@ -52,7 +57,7 @@ public class MailSendService {
             }
             SmtpSession.Outcome outcome;
             try {
-                outcome = session.submit(message, deadline);
+                outcome = session.submit(message, attachments, deadline);
             } catch (Exception e) {
                 // Conservatively uncertain once the durable SENDING marker exists.
                 outcome = SmtpSession.Outcome.UNKNOWN;

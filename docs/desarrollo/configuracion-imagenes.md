@@ -1,6 +1,6 @@
 # Configuración de imágenes externas
 
-El menú lateral muestra Bandeja de Entrada, Enviados, Borradores, Calendario y Configuración, en ese orden. Configuración reemplaza el acceso de Notas y abre una ventana emergente.
+El menú lateral muestra Bandeja de Entrada, Enviados, Borradores y Configuración, en ese orden. Configuración reemplaza el acceso de Notas y abre una ventana emergente.
 
 **Descargar imágenes externas automáticamente** está activado por defecto. Al abrir un correo con imágenes externas, Evermail muestra primero el cuerpo y después solicita las imágenes mediante el proxy, con las validaciones y límites de seguridad existentes.
 

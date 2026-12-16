@@ -2,10 +2,13 @@ package com.juanpablo.evermail.presentation;
 
 import com.juanpablo.evermail.application.*;
 import com.juanpablo.evermail.config.AppConstants;
+import com.juanpablo.evermail.exception.AttachmentException;
 import com.juanpablo.evermail.exception.ErrorCode;
 import com.juanpablo.evermail.model.*;
 import com.juanpablo.evermail.navigation.NavigationRules;
 import com.juanpablo.evermail.navigation.NavigationRules.Route;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -14,7 +17,7 @@ import static com.juanpablo.evermail.presentation.PresentationBackend.InboxActio
 
 /** Headless presentation. Invoke actions on the same serial dispatcher used for notifications. */
 public final class MailPresenter {
-    private enum Slot { SESSION, INBOX, SEARCH, READER, IMAGES, AVATAR, BIMI, SEND }
+    private enum Slot { SESSION, INBOX, SEARCH, READER, DOWNLOAD, IMAGES, AVATAR, BIMI, SEND }
     private static final MailSearchResult EMPTY_SEARCH = new MailSearchResult(List.of(), false, false);
     private final PresentationBackend backend;
     private final Executor dispatcher;
@@ -43,9 +46,10 @@ public final class MailPresenter {
     private final LinkedHashMap<String, AvatarPhoto> avatars = new LinkedHashMap<>();
     private final LinkedHashSet<String> avatarQueue = new LinkedHashSet<>();
     private final Map<UUID, SenderLogo> brandLogos = new HashMap<>();
-    private final LinkedHashSet<UUID> checkedBimi = new LinkedHashSet<>();
+    private final LinkedHashMap<UUID, Long> checkedBimi = new LinkedHashMap<>();
     private final LinkedHashSet<UUID> bimiQueue = new LinkedHashSet<>();
     private List<UUID> loadingBimi = List.of();
+    private long bimiRequest;
     private boolean avatarPermissionRequired;
     private String loadingAvatar;
     private boolean automaticImages = true;
@@ -75,7 +79,8 @@ public final class MailPresenter {
                 searchQuery.isEmpty() ? new Inbox(items, inboxBusy, hasMore, stale, inboxError, folder)
                         : new Inbox(searchResult.items(), searchBusy, false, searchResult.localOnly(), searchError,
                                 folder, searchQuery, searchResult.limited()),
-                new Reader(selected, header, content, readerPhase, mode, readerError, running.containsKey(Slot.IMAGES)),
+                new Reader(selected, header, content, readerPhase, mode, readerError, running.containsKey(Slot.IMAGES),
+                        running.containsKey(Slot.DOWNLOAD), downloadStatus),
                 new Compose(draft, sendPhase, sendError, discardConfirmation), logoutConfirmation,
                 avatars, avatarPermissionRequired, brandLogos);
     }
@@ -206,10 +211,13 @@ public final class MailPresenter {
 
     public synchronized void requestBimi(List<UUID> mailIds) {
         if (!available() || !bimiInbox()) return;
+        if (!loadingBimi.isEmpty() && Collections.disjoint(loadingBimi, mailIds)) cancelBimiRequests();
         bimiQueue.clear();
+        long now = System.nanoTime();
         for (UUID id : mailIds) {
             if (bimiQueue.size() >= 24) break;
-            if (!loadingBimi.contains(id) && !checkedBimi.contains(id)
+            Long retryAt = checkedBimi.get(id);
+            if (!loadingBimi.contains(id) && !brandLogos.containsKey(id) && (retryAt == null || retryAt - now <= 0)
                     && visibleItems().stream().anyMatch(mail -> mail.getId().equals(id))) bimiQueue.add(id);
         }
         nextBimi();
@@ -226,27 +234,44 @@ public final class MailPresenter {
         if (!loadingBimi.isEmpty() || bimiQueue.isEmpty() || disposed || sessionBusy || inboxBusy || searchBusy || !bimiInbox()) return;
         List<UUID> batch = bimiQueue.stream().limit(AppConstants.BIMI_BATCH_SIZE).toList();
         bimiQueue.removeAll(batch);
-        var request = backend.bimi(batch);
-        if (request.isEmpty()) { bimiQueue.clear(); return; }
         loadingBimi = batch;
+        long requestId = ++bimiRequest;
+        long sessionVersion = version;
+        var request = backend.bimi(batch, partial -> dispatcher.execute(() -> {
+            synchronized (MailPresenter.this) {
+                if (disposed || requestId != bimiRequest || sessionVersion != backend.session().version() || !bimiInbox()) return;
+                if (acceptBimi(batch, partial)) publish();
+            }
+        }));
+        if (request.isEmpty()) { loadingBimi = List.of(); bimiQueue.clear(); return; }
         bind(Slot.BIMI, request.get(), result -> {
             loadingBimi = List.of();
-            checkedBimi.addAll(batch);
-            if (result.succeeded()) {
-                for (UUID id : batch) {
-                    SenderLogo logo = result.value().get(id);
-                    if (logo == null) continue;
-                    SenderLogo shared = brandLogos.values().stream().filter(existing -> existing.key().equals(logo.key()))
-                            .findFirst().orElse(logo);
-                    brandLogos.put(id, shared);
-                }
+            if (result.succeeded()) acceptBimi(batch, result.value());
+            long retryAt = System.nanoTime() + Duration.ofSeconds(result.succeeded() ? 45 : 10).toNanos();
+            for (UUID id : batch) {
+                checkedBimi.remove(id);
+                checkedBimi.put(id, retryAt);
             }
-            while (checkedBimi.size() > 128) brandLogos.remove(checkedBimi.removeFirst());
+            while (checkedBimi.size() > 128) brandLogos.remove(checkedBimi.pollFirstEntry().getKey());
             nextBimi();
         });
     }
 
+    private boolean acceptBimi(List<UUID> batch, Map<UUID, SenderLogo> logos) {
+        boolean changed = false;
+        for (UUID id : batch) {
+            SenderLogo logo = logos.get(id);
+            if (logo == null || brandLogos.containsKey(id)) continue;
+            SenderLogo shared = brandLogos.values().stream().filter(existing -> existing.key().equals(logo.key()))
+                    .findFirst().orElse(logo);
+            brandLogos.put(id, shared);
+            changed = true;
+        }
+        return changed;
+    }
+
     private void cancelBimiRequests() {
+        bimiRequest++;
         cancel(Slot.BIMI);
         bimiQueue.clear();
         loadingBimi = List.of();
@@ -258,11 +283,16 @@ public final class MailPresenter {
         checkedBimi.clear();
     }
 
-    /** Requests come from visible rows/the reader; only one lookup runs and duplicates share its result. */
+    /** Requests come from the sidebar, visible rows and the reader; only one lookup runs and duplicates share its result. */
     public synchronized void requestAvatar(String email) {
         if (!available() || backend.session().account().getProvider() != OAuthProvider.GOOGLE) return;
         String address = AvatarPhoto.address(email);
         if (address.isEmpty() || avatars.containsKey(address) || address.equals(loadingAvatar)) return;
+        if (address.equals(AvatarPhoto.address(backend.session().account().getEmail()))) {
+            avatarQueue.addFirst(address);
+            nextAvatar();
+            return;
+        }
         if (requested == Route.READER) {
             if (header == null || !AvatarPhoto.address(header.getSenderEmail()).equals(address)) return;
         } else if (visibleItems().stream().noneMatch(mail -> AvatarPhoto.address(mail.getSenderEmail()).equals(address))) return;
@@ -301,11 +331,20 @@ public final class MailPresenter {
     }
 
     private void beginInbox(InboxAction action) {
+        beginInbox(action, false);
+    }
+
+    private void beginInbox(InboxAction action, boolean retryConnection) {
         inboxBusy = true; inboxError = null;
         OperationHandle<InboxPage> task = backend.mailbox(folder, action, action == InboxAction.MORE ? cursor : null);
         publish();
         bind(Slot.INBOX, task, result -> {
             inboxBusy = false;
+            if (!result.succeeded() && retryConnection && backend.session().phase() == SessionSnapshot.Phase.READY
+                    && transientInboxFailure(result.error().code())) {
+                beginInbox(InboxAction.REFRESH);
+                return;
+            }
             if (result.succeeded()) {
                 InboxPage page = result.value();
                 LinkedHashMap<UUID, MailHeader> merged = new LinkedHashMap<>();
@@ -319,13 +358,19 @@ public final class MailPresenter {
             }
             // Cached data is displayed first. Reauthorization/offline startup never forces a network call.
             if (action == InboxAction.CACHE && backend.session().phase() == SessionSnapshot.Phase.READY)
-                beginInbox(InboxAction.REFRESH);
+                beginInbox(InboxAction.REFRESH, true);
             else nextBimi();
         });
     }
 
+    private static boolean transientInboxFailure(ErrorCode code) {
+        return code == ErrorCode.LOCAL_TIMEOUT || code == ErrorCode.NETWORK_TIMEOUT || code == ErrorCode.OAUTH_TIMEOUT
+                || code == ErrorCode.IMAP_CONNECTION_FAILED;
+    }
+
     public synchronized void openMail(UUID id) {
         if (!available() || visibleItems().stream().noneMatch(mail -> mail.getId().equals(id))) return;
+        resetDownload();
         cancel(Slot.READER);
         cancel(Slot.IMAGES);
         cancelAvatarRequests();
@@ -439,9 +484,39 @@ public final class MailPresenter {
 
     public synchronized void editDraft(ComposeDraft value) {
         if (!available() || !snapshot().compose().editable()) return;
+        replaceDraft(value);
+    }
+
+    private void replaceDraft(ComposeDraft value) {
         if (!draft.equals(value)) { draft = Objects.requireNonNull(value); submissionId = UUID.randomUUID(); }
         sendPhase = SendPhase.EDITING; sendError = null; discardConfirmation = false;
         publish();
+    }
+
+    /**
+     * Adds paths from the file picker or the drop target to the editable draft.
+     * Repeated paths share a single card and the count limit applies to the whole selection.
+     * @param paths the files selected by the user
+     * @return whether the draft accepted the selection
+     */
+    public synchronized boolean addAttachments(List<Path> paths) {
+        if (!available() || !snapshot().compose().editable()) return false;
+        Set<Path> files = new LinkedHashSet<>(draft.attachments());
+        paths.forEach(path -> files.add(path.toAbsolutePath().normalize()));
+        if (files.size() > AppConstants.MAX_OUTGOING_ATTACHMENTS) {
+            sendError = OperationError.from(new AttachmentException(ErrorCode.ATTACHMENT_COUNT_EXCEEDED));
+            publish();
+            return false;
+        } else if (files.size() != draft.attachments().size()) {
+            replaceDraft(draft.withAttachments(List.copyOf(files)));
+        }
+        return true;
+    }
+
+    public synchronized void removeAttachment(Path path) {
+        if (!available() || !snapshot().compose().editable()) return;
+        List<Path> files = new ArrayList<>(draft.attachments());
+        if (files.remove(path)) replaceDraft(draft.withAttachments(files));
     }
 
     public synchronized void requestDiscard() {
@@ -507,7 +582,25 @@ public final class MailPresenter {
         version = backend.session().version();
     }
 
+    private String downloadStatus = "";
+
+    public synchronized void download(MailAttachment file) {
+        if (!available() || content == null || running.containsKey(Slot.DOWNLOAD)
+                || !content.getContent().getAttachments().contains(file)) return;
+        downloadStatus = "Descargando " + file.name() + "…";
+        bind(Slot.DOWNLOAD, backend.download(selected, file), result ->
+                downloadStatus = result.succeeded() ? "Guardado en Descargas como " + result.value()
+                        : "No se pudo descargar el adjunto. Comprueba la conexión, el formato y el límite de 25 MiB.");
+        publish();
+    }
+
+    private void resetDownload() {
+        cancel(Slot.DOWNLOAD);
+        downloadStatus = "";
+    }
+
     private void clearReader() {
+        resetDownload();
         if (selected != null) backend.readerClosed(selected);
         selected = null; header = null; content = null; readerError = null;
         readerPhase = ReaderPhase.EMPTY; mode = BodyMode.TEXT;

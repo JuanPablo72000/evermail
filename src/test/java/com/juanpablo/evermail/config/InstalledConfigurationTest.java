@@ -19,6 +19,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class InstalledConfigurationTest {
     @TempDir Path temporary;
 
+    @Test void publicInstallerNeedsNoFilesInProfileAndIgnoresPrivateOverrides() throws Exception {
+        var installation = temporary.resolve("installation");
+        var profile = temporary.resolve("clean");
+        Files.writeString(Files.createDirectories(installation.resolve("app")).resolve("desktop-oauth.properties"), """
+                PROXY_AUTH=oidc
+                GOOGLE_CLIENT_ID=desktop.apps.googleusercontent.com
+                MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000001
+                IMAGE_PROXY_URL=https://proxy.invalid/api/image
+                GOOGLE_CLIENT_SECRET=ignored
+                IMAGE_PROXY_KEY=ignored
+                """);
+        var config = new EnvConfig(InstalledConfiguration.load(installation, profile, true));
+        assertNull(config.loadProvider(OAuthProvider.GOOGLE).getClientSecret());
+        assertNull(config.loadProvider(OAuthProvider.MICROSOFT).getClientSecret());
+        assertNull(config.imageProxyKey());
+        assertEquals("https://proxy.invalid/api/image", config.imageProxyUrl());
+        assertFalse(Files.exists(profile));
+        Files.createDirectories(profile);
+        var protectedFile = profile.resolve(InstalledConfiguration.FILE_NAME);
+        Files.writeString(protectedFile, "unreadable-previous-configuration");
+        var reopened = new EnvConfig(InstalledConfiguration.load(installation, profile, true));
+        assertNull(reopened.imageProxyKey());
+        assertEquals("unreadable-previous-configuration", Files.readString(protectedFile));
+    }
+
     @Test void readsThePreviousEncryptedSettingsWithoutReimport() throws Exception {
         Path settings = temporary.resolve(InstalledConfiguration.FILE_NAME);
         var legacy = "IMAGE_PROXY_URL=https\\://example.com/images\nIMAGE_PROXY_KEY=legacy-test-key\n";
@@ -38,7 +63,7 @@ class InstalledConfigurationTest {
                 """);
 
         var first = new EnvConfig(InstalledConfiguration.load(installation, profile, true));
-        assertThrows(ConfigurationException.class, () -> first.loadProvider(OAuthProvider.GOOGLE));
+        assertNull(first.loadProvider(OAuthProvider.GOOGLE).getClientSecret());
         assertNotNull(first.loadProvider(OAuthProvider.MICROSOFT));
         assertNull(first.imageProxyKey());
         assertFalse(Files.exists(profile.resolve(".env")));

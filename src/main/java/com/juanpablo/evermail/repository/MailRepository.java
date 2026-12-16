@@ -35,6 +35,37 @@ public class MailRepository {
         recipients = new RecipientDAO(metadata);
     }
 
+    public record ArchiveHeader(long id, String subject, String date, String sender) {
+        @Override public String toString() { return "ArchiveHeader"; }
+    }
+
+    /** Archive entries have no trustworthy IMAP UID. Read at most one page without fetching bodies. */
+    public List<ArchiveHeader> archiveHeaders(UUID accountId, long before) throws EvermailException {
+        var key = keys.read(accounts.require(accountId).getKeyRef());
+        record Row(long id, String cipher) {}
+        var rows = transactions.read(c -> Sql.list(c, """
+                SELECT source_id,header_cipher FROM archived_mail WHERE id_account=? AND source_id<?
+                ORDER BY source_id DESC LIMIT ?
+                """, r -> new Row(r.getLong(1), r.getString(2)), accountId, before, AppConstants.MAX_EMAILS_DISPLAYED));
+        List<ArchiveHeader> result = new ArrayList<>(rows.size());
+        for (Row row : rows) {
+            var context = new CryptoContext(accountId, new UUID(0, row.id()), "archive.header");
+            String[] fields = JSON.fromJson(security.decrypt(row.cipher(), key, context), String[].class);
+            result.add(new ArchiveHeader(row.id(), fields[0], fields[1], fields[2]));
+        }
+        return result;
+    }
+
+    public String archiveBody(UUID accountId, long sourceId) throws EvermailException {
+        var account = accounts.require(accountId);
+        String cipher = transactions.read(c -> Sql.one(c,
+                "SELECT body_cipher FROM archived_mail WHERE id_account=? AND source_id=?",
+                r -> r.getString(1), accountId, sourceId));
+        if (cipher == null) throw new MailFetchException(ErrorCode.MAIL_NOT_FOUND, "Archived message not found");
+        return security.decrypt(cipher, keys.read(account.getKeyRef()),
+                new CryptoContext(accountId, new UUID(0, sourceId), "archive.body"));
+    }
+
     public InboxPage readInbox(UUID accountId, InboxCursor cursor, int size) throws EvermailException {
         return readMailbox(accountId, MailFolder.INBOX, cursor, size);
     }
@@ -270,25 +301,17 @@ public class MailRepository {
      */
     public MailContent readContent(UUID accountId, UUID mailId) throws EvermailException {
         Account account = accounts.require(accountId);
-        MailDAO.Row row = transactions.read(c -> mails.find(c, accountId, mailId));
-        if (row == null) {
-            throw new MailFetchException(ErrorCode.MAIL_NOT_FOUND, "Mail is unavailable");
-        }
-        if (row.getBodyCipher() == null) {
-            return null;
-        }
-        String decoded = security.decrypt(row.getBodyCipher(), keys.read(account.getKeyRef()),
-                new CryptoContext(accountId, mailId, row.getBodyFormat() == 0 ? "body" : "body:hybrid-v1"));
+        record BodyRow(String cipher, int format, boolean inbox) {}
+        BodyRow row = transactions.read(c -> Sql.one(c, """
+                SELECT body_cipher,body_format,direction FROM mail WHERE id_account=? AND id_mail=?
+                """, r -> new BodyRow(r.getString(1), r.getInt(2), "INBOX".equals(r.getString(3))), accountId, mailId));
+        if (row == null) throw new MailFetchException(ErrorCode.MAIL_NOT_FOUND, "Mail is unavailable");
+        if (row.cipher() == null) return null;
+        String decoded = security.decrypt(row.cipher(), keys.read(account.getKeyRef()),
+                new CryptoContext(accountId, mailId, row.format() == 0 ? "body" : StoredBody.FIELD));
         var addresses = transactions.read(c -> recipients.find(c, mailId, false));
-        if (row.getBodyFormat() == 0) {
-            return new MailContent(mailId, decoded, null, false,
-                    row.getHeader().getDirection() == MailDirection.INBOX, addresses);
-        }
         try {
-            StoredBody body = JSON.fromJson(decoded, StoredBody.class);
-            if (body == null || body.plainText() == null) throw new IllegalArgumentException("Invalid body");
-            return new MailContent(mailId, body.plainText(), body.html(), body.blockedRemoteImages(), false, addresses,
-                    body.html() != null && body.imageReferencesVersion() < 2);
+            return StoredBody.decode(mailId, decoded, addresses, row.format() == 0, row.inbox());
         } catch (RuntimeException error) {
             throw new com.juanpablo.evermail.exception.DatabaseException(ErrorCode.DB_QUERY_FAILED, "Cannot decode cached body", error);
         }
@@ -307,9 +330,9 @@ public class MailRepository {
     public void saveContent(UUID accountId, UUID mailId, RemoteMailContent content,
                             TransactionManager.CacheReservation reservation) throws EvermailException {
         Account account = accounts.require(accountId);
-        String serialized = JSON.toJson(new StoredBody(content.getPlainText(), content.getHtml(), content.isBlockedRemoteImages(), 2));
+        String serialized = StoredBody.encode(content);
         String encrypted = security.encrypt(serialized, keys.read(account.getKeyRef()),
-                new CryptoContext(accountId, mailId, "body:hybrid-v1"));
+                new CryptoContext(accountId, mailId, StoredBody.FIELD));
         long recipientBytes = content.getRecipients().stream().mapToLong(recipient ->
                 1024L + 4L * (recipient.getEmail().length() + Objects.toString(recipient.getDisplayName(), "").length())).sum();
         // Additional pages cover row/index overhead; the SQLite ceiling remains the final bound.
@@ -331,8 +354,6 @@ public class MailRepository {
             return null;
         });
     }
-
-    private record StoredBody(String plainText, String html, boolean blockedRemoteImages, int imageReferencesVersion) { }
 
     /** Explicitly purges regenerable Inbox, Drafts and avatar data. Retains accounts, Sent and outbox. */
     public void clearInboxCache() throws EvermailException {

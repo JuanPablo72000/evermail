@@ -21,6 +21,12 @@ public record OperationError(ErrorCode code, String message) {
             case REAUTH_REQUIRED, OAUTH_INVALID_CREDENTIALS, OAUTH_TOKEN_EXPIRED -> "Vuelve a autorizar tu cuenta.";
             case CONFIG_INVALID -> "Revisa la configuración del proveedor de correo.";
             case INVALID_RECIPIENT -> "Revisa los destinatarios y los campos del correo.";
+            case ATTACHMENT_NOT_FOUND -> "No se pudo leer un adjunto. Comprueba que los archivos sigan disponibles o vuelve a seleccionarlos.";
+            case ATTACHMENT_TOO_LARGE -> "Los adjuntos superan el límite total de 15 MiB por correo.";
+            case ATTACHMENT_COUNT_EXCEEDED -> "Puedes adjuntar hasta 20 archivos por correo.";
+            case ATTACHMENT_INVALID_NAME -> "Un adjunto tiene un nombre inválido. Cámbiale el nombre y vuelve a seleccionarlo.";
+            case ATTACHMENT_CHANGED -> "Un adjunto cambió durante la lectura. Cierra el programa que lo está editando y vuelve a enviar.";
+            case IDEMPOTENCY_CONFLICT -> "El correo cambió desde el intento anterior. Si modificaste un archivo, quítalo y vuelve a adjuntarlo.";
             case DELIVERY_UNKNOWN -> "No se pudo confirmar el envío. Comprueba el correo antes de volver a enviarlo.";
             case LOCAL_SAVE_PENDING -> "El guardado local está pendiente. No vuelvas a enviar el correo.";
             case SESSION_UNAVAILABLE -> "La sesión no está disponible para esta operación.";

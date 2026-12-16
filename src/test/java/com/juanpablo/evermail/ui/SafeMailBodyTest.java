@@ -27,10 +27,10 @@ class SafeMailBodyTest {
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, 1), "png", bytes);
         String data = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes.toByteArray());
         UUID id = UUID.randomUUID();
-        var firstContent = new MailContent(id, "Readable", "<p>Readable</p><img src='https://origin.invalid/p'>", true, false, List.of());
-        var finalContent = new MailContent(id, "Readable", "<p>Readable</p><img src='" + data + "'>", false, false, List.of());
+        var firstContent = new MailContent(id, "Readable", "<p>Readable</p><img src='https://origin.invalid/p'>", true, List.of());
+        var finalContent = new MailContent(id, "Readable", "<p>Readable</p><img src='" + data + "'>", false, List.of());
         var service = new MailPresentationService();
-        var first = service.prepareWithoutImages(firstContent, Deadline.after(Duration.ofSeconds(5)));
+        var first = service.prepareInitial(firstContent, Deadline.after(Duration.ofSeconds(5)));
         var complete = service.prepareWithoutImages(finalContent, Deadline.after(Duration.ofSeconds(5)));
         var rendered = new java.util.concurrent.LinkedBlockingQueue<WebView>();
         SafeMailBody body = fx(() -> {
@@ -88,7 +88,7 @@ class SafeMailBodyTest {
         AtomicReference<SafeMailBody> body = new AtomicReference<>();
         try {
             String remote = "http://127.0.0.1:"+trap.getAddress().getPort()+"/track";
-            MailContent content = new MailContent(UUID.randomUUID(),"PRIVATE_BODY","<h1>Message</h1><script>location='"+remote+"'</script><img src='"+remote+"'><a href='https://example.com'>Link</a>",true,false,List.of());
+            MailContent content = new MailContent(UUID.randomUUID(),"PRIVATE_BODY","<h1>Message</h1><script>location='"+remote+"'</script><img src='"+remote+"'><a href='https://example.com'>Link</a>",true, List.of());
             MailPresentation prepared = new MailPresentationService().prepare(content,Deadline.after(Duration.ofSeconds(2)));
             CompletableFuture<WebView> rendered = new CompletableFuture<>(); AtomicReference<URI> link = new AtomicReference<>();
             fx(() -> {

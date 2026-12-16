@@ -9,9 +9,10 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Used by the presentation worker. Only authenticated From domains reach the configured proxy. */
+/** Used by the logo worker. Only authenticated From domains reach the configured proxy. */
 public final class PublishedBimiLogos {
     private record Cached(Optional<BimiLogo> logo, long expiresAt) { }
     private final LinkedHashMap<String, Cached> cache = new LinkedHashMap<>(16, .75f, true);
@@ -23,69 +24,79 @@ public final class PublishedBimiLogos {
 
     public Map<UUID, SenderLogo> resolve(Map<UUID, SenderLogo> verified, Deadline deadline)
             throws EvermailException, InterruptedException {
-        Map<String, BimiLogo> icons = new HashMap<>();
+        return resolve(verified, deadline, ignored -> {});
+    }
+
+    public Map<UUID, SenderLogo> resolve(Map<UUID, SenderLogo> verified, Deadline deadline,
+                                        Consumer<Map<UUID, SenderLogo>> progress)
+            throws EvermailException, InterruptedException {
+        return resolve(verified, deadline, progress, proxy::get);
+    }
+
+    @FunctionalInterface
+    public interface ClientSource { ImageProxyClient get() throws EvermailException; }
+
+    public Map<UUID, SenderLogo> resolve(Map<UUID, SenderLogo> verified, Deadline deadline,
+                                        Consumer<Map<UUID, SenderLogo>> progress, ClientSource source)
+            throws EvermailException, InterruptedException {
         Map<UUID, SenderLogo> result = new HashMap<>();
-        Set<String> pending = new LinkedHashSet<>();
+        Map<String, List<UUID>> pending = new LinkedHashMap<>();
         verified.forEach((id, logo) -> {
             if (logo instanceof BimiLogo embedded) result.put(id, embedded);
             else if (logo instanceof SenderLogo.Published published) {
                 Cached known = cache.get(published.domain());
                 if (known != null && known.expiresAt() - System.nanoTime() > 0) {
-                    known.logo().ifPresent(value -> icons.put(published.domain(), value));
-                } else pending.add(published.domain());
+                    known.logo().ifPresent(value -> result.put(id, value));
+                } else pending.computeIfAbsent(published.domain(), domain -> new ArrayList<>()).add(id);
             }
         });
+        if (!result.isEmpty()) progress.accept(Map.copyOf(result));
         if (!pending.isEmpty()) {
-            ImageProxyClient client = proxy.get();
-            if (client.configured()) fetch(client, pending, icons, deadline);
+            ImageProxyClient client = source.get();
+            if (client.configured()) fetch(client, pending, deadline, (domain, logo) -> {
+                Map<UUID, SenderLogo> ready = new HashMap<>();
+                pending.get(domain).forEach(id -> ready.put(id, logo));
+                result.putAll(ready);
+                progress.accept(Map.copyOf(ready));
+            });
         }
-        verified.forEach((id, logo) -> {
-            if (logo instanceof SenderLogo.Published published) {
-                BimiLogo icon = icons.get(published.domain());
-                if (icon != null) result.put(id, icon);
-            }
-        });
         return result;
     }
 
-    private void fetch(ImageProxyClient client, Set<String> pending, Map<String, BimiLogo> icons, Deadline deadline)
+    private void fetch(ImageProxyClient client, Map<String, List<UUID>> pending, Deadline deadline,
+                       java.util.function.BiConsumer<String, BimiLogo> ready)
             throws EvermailException, InterruptedException {
-        var domains = pending.iterator();
-        while (domains.hasNext()) {
-            // Leave enough time to validate any SVG that arrives near the end of the network budget.
-            long millis = Math.min(6500, deadline.remainingMillis() - 750L);
-            if (millis < 250) break;
-            Map<String, CompletableFuture<HttpResponse<byte[]>>> requests = new LinkedHashMap<>();
-            while (domains.hasNext() && requests.size() < 2) {
-                String domain = domains.next();
-                requests.put(domain, client.requestBimi(domain, millis));
-            }
-            try {
-                try {
-                    CompletableFuture.allOf(requests.values().toArray(CompletableFuture<?>[]::new))
-                            .get(millis, TimeUnit.MILLISECONDS);
-                } catch (ExecutionException | TimeoutException unavailable) {
-                    // Keep any results in this pair that did complete successfully.
+        var domains = pending.keySet().iterator();
+        var completed = new LinkedBlockingQueue<String>();
+        Map<String, CompletableFuture<HttpResponse<byte[]>>> requests = new HashMap<>();
+        try {
+            while (!requests.isEmpty() || domains.hasNext()) {
+                long remaining = deadline.remainingMillis() - 200L;
+                if (remaining < 250) return;
+                while (domains.hasNext() && requests.size() < 2) {
+                    String domain = domains.next();
+                    var future = client.requestBimi(domain, Math.min(7000, remaining));
+                    requests.put(domain, future);
+                    future.whenComplete((response, failure) -> completed.add(domain));
                 }
-                for (var request : requests.entrySet()) {
-                    var future = request.getValue();
-                    if (!future.isDone() || future.isCompletedExceptionally()) continue;
-                    HttpResponse<byte[]> response = future.join();
-                    BimiLogo logo = null;
-                    if (response.statusCode() == 200 && response.headers().firstValue("Content-Type").orElse("")
-                            .equalsIgnoreCase("application/vnd.evermail.bimi+svg")) {
-                        logo = BimiIndicator.publishedArtwork(response.body(), deadline);
-                    }
-                    if (logo != null) icons.put(request.getKey(), logo);
-                    if (logo != null || response.statusCode() == 404 || response.statusCode() == 415) {
-                        var ttl = logo == null ? Duration.ofMinutes(5) : Duration.ofHours(1);
-                        cache.put(request.getKey(), new Cached(Optional.ofNullable(logo), System.nanoTime() + ttl.toNanos()));
-                        if (cache.size() > 128) cache.pollFirstEntry();
-                    }
+                if (requests.isEmpty()) return;
+                String domain = completed.poll(remaining, TimeUnit.MILLISECONDS);
+                if (domain == null) return;
+                var future = requests.remove(domain);
+                if (future.isCompletedExceptionally()) continue;
+                HttpResponse<byte[]> response = future.join();
+                String type = response.headers().firstValue("Content-Type").orElse("").split(";", 2)[0].strip();
+                boolean artwork = response.statusCode() == 200 && type.equalsIgnoreCase("application/vnd.evermail.bimi+svg");
+                BimiLogo logo = artwork ? BimiIndicator.publishedArtwork(response.body(), deadline) : null;
+                if (logo != null) ready.accept(domain, logo);
+                if (artwork || response.statusCode() == 404 || response.statusCode() == 415) {
+                    var ttl = logo == null ? Duration.ofMinutes(5) : Duration.ofHours(1);
+                    cache.put(domain, new Cached(Optional.ofNullable(logo), System.nanoTime() + ttl.toNanos()));
+                    if (cache.size() > 128) cache.pollFirstEntry();
                 }
-            } finally {
-                requests.values().forEach(future -> future.cancel(true));
             }
+        } finally {
+            requests.values().forEach(future -> future.cancel(true));
         }
     }
 }

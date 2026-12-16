@@ -2,19 +2,11 @@
 
 ## Aplicación instalada en Windows
 
-Evermail carga los identificadores públicos y puertos OAuth del instalador. La siguiente actualización protege una copia completa del archivo importado en `%APPDATA%\Evermail\provider-settings.dat`, cifrada con Windows DPAPI para el usuario actual. Si existe un `.env` de Evermail 1.0.0 en el perfil, la aplicación lo usa para inicializar ese archivo cifrado. Los perfiles aprovisionados con Evermail 1.0.1 siguen siendo legibles y pueden actualizarse importando de nuevo su archivo de origen. La importación reemplaza la copia cifrada y respeta el archivo de origen.
+El instalador público 1.0.2 incluye solo los identificadores de escritorio, los puertos de retorno, la dirección pública del proxy y el modo de autenticación. Elige Google o Microsoft y concede los permisos en el navegador. Evermail usa PKCE para el inicio de sesión. En modo público omite la configuración privada de versiones anteriores y deja esos archivos intactos. El acceso a Google durante las pruebas sigue sujeto a las restricciones del proveedor.
 
-El flujo OAuth de Microsoft puede iniciarse directamente si el instalador incluye su ID público. Google y el proxy de imágenes requieren el aprovisionamiento de sus parámetros privados. En una instalación personal o gestionada, el administrador puede importar un archivo de configuración existente después de cerrar Evermail. Cambia la ruta del ejecutable si instalaste Evermail en otra carpeta.
+Cuando necesita imágenes externas o logotipos BIMI, Evermail presenta al servicio de sesiones una prueba de identidad de Google o Microsoft. Tras comprobarla, el servicio entrega una sesión de imágenes de hasta 15 minutos. La sesión se conserva en memoria y se renueva bajo demanda. El servidor de imágenes no recibe los tokens de acceso o renovación del buzón. Si el servicio está desconectado, puedes seguir leyendo el cuerpo y descargar los adjuntos del correo.
 
-```powershell
-$evermail = Join-Path $env:LOCALAPPDATA 'Programs\Evermail'
-$origen = (Resolve-Path -LiteralPath .\.env).Path
-$importacion = Start-Process -FilePath (Join-Path $evermail 'EvermailCleanup.exe') `
-    -ArgumentList ('--import-config "{0}"' -f $origen) -Wait -PassThru
-if ($importacion.ExitCode -ne 0) { throw 'No se pudo importar la configuración de Evermail.' }
-```
-
-El usuario que inicia Evermail solo usa el navegador para autorizar su cuenta. Las restricciones de consentimiento de proveedores como las cuentas de prueba de Google siguen aplicando. [Acceso desde aplicaciones de escritorio](https://developers.google.com/identity/protocols/oauth2/native-app) · [Verificación de Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification)
+Antes de compartir el instalador, prueba en un perfil limpio el inicio de sesión, la renovación de credenciales y la carga de imágenes con ambos proveedores. Comprueba que el usuario puede cerrar la sesión y que la desinstalación desde Aplicaciones instaladas ofrece conservar o eliminar los datos locales. La primera apertura actualiza SQLite al esquema 7. Las versiones anteriores no podrán abrir la base actualizada.
 
 ## Configuración para desarrollo o administración
 

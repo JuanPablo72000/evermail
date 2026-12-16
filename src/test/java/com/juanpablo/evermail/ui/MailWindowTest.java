@@ -63,7 +63,7 @@ class MailWindowTest {
         ready();
         fx(() -> {
             var navigation = (javafx.scene.layout.VBox) button("settingsButton").getParent();
-            assertEquals(List.of("inboxButton", "sentButton", "draftsButton", "calendarButton", "settingsButton"),
+            assertEquals(List.of("inboxButton", "sentButton", "draftsButton", "settingsButton"),
                     navigation.getChildren().stream().map(Node::getId).toList());
             assertFalse(button("settingsButton").isDisabled());
             button("settingsButton").fire();
@@ -206,6 +206,34 @@ class MailWindowTest {
                 && s.getTitle().equals("Configuración")).map(w -> (Stage) w).findFirst().orElseThrow();
     }
 
+    @Test void attachmentButtonDownloadsOnlyOnClick() throws Exception {
+        ready();
+        var file = new MailAttachment("/1", "factura.pdf");
+        fx(() -> {
+            ListView<?> list = (ListView<?>) node("mailList");
+            list.getSelectionModel().select(0);
+            list.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",KeyCode.ENTER,false,false,false,false));
+            backend.header.complete(mail);
+            return null;
+        });
+        fx(() -> {
+            var content = new MailContent(mail.getId(), "Factura", null, false, List.of(), List.of(file), MailContent.Coverage.COMPLETE);
+            backend.content.complete(new MailPresentation(content, null));
+            return null;
+        });
+        fx(() -> {
+            var bar = (javafx.scene.layout.FlowPane) node("attachments");
+            assertTrue(bar.isVisible());
+            var button = (Button) bar.getChildren().getFirst();
+            assertEquals("Descargar factura.pdf", button.getText());
+            assertNull(backend.requestedFile);
+            button.fire();
+            assertEquals(file, backend.requestedFile);
+            assertTrue(button.isDisabled());
+            return null;
+        });
+    }
+
     @Test void readerNavigationButtonsFollowSelectionAndDisableAtBoundaries() throws Exception {
         ready();
         MailHeader second = new MailHeader(UUID.randomUUID(), account.getId(), MailDirection.INBOX,
@@ -233,6 +261,27 @@ class MailWindowTest {
             button("previousButton").fire();
             assertTrue(button("previousButton").isDisabled());
             assertFalse(button("nextButton").isDisabled());
+            return null;
+        });
+    }
+
+    @Test void sidebarUsesAccountPhotoAndReleasesItOnClose() throws Exception {
+        backend.enableProfile = true;
+        ready();
+        var output = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(96, 96, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+        fx(() -> {
+            assertEquals("P", ((Label) node("accountAvatar")).getText());
+            backend.avatar.complete(new AvatarPhoto(output.toByteArray(), AvatarPhoto.Status.AVAILABLE));
+            return null;
+        });
+        fx(() -> {
+            Label avatar = (Label) node("accountAvatar");
+            assertEquals("", avatar.getText());
+            assertInstanceOf(javafx.scene.image.ImageView.class, avatar.getGraphic());
+            assertInstanceOf(javafx.scene.shape.Circle.class, avatar.getGraphic().getClip());
+            window.close();
+            assertNull(avatar.getGraphic());
             return null;
         });
     }
@@ -322,8 +371,8 @@ class MailWindowTest {
             cell.updateItem(mail, false);
             Label avatar = (Label)cell.getGraphic().lookup("#avatar");
             var icon = assertInstanceOf(javafx.scene.image.ImageView.class, avatar.getGraphic()).getImage();
-            assertEquals(96.0, icon.getWidth());
-            assertEquals(javafx.scene.paint.Color.web("#8541ba"), icon.getPixelReader().getColor(48, 48));
+            assertEquals(64.0, icon.getWidth());
+            assertEquals(javafx.scene.paint.Color.web("#8541ba"), icon.getPixelReader().getColor(32, 32));
             cell.updateItem(mail.withId(UUID.randomUUID()), false);
             assertNull(avatar.getGraphic());
             assertEquals("S", avatar.getText());
@@ -341,6 +390,8 @@ class MailWindowTest {
         fx(() -> { backend.inbox.complete(new InboxPage(List.of(mail), null, false, false, false)); return null; });
         fx(() -> { backend.inbox.complete(new InboxPage(List.of(mail), null, false, false, false)); return null; });
         fx(() -> { node("mailList"); return null; });
+        var originalAvatar = fx(() -> node("mailList").lookupAll("#avatar").stream().map(Label.class::cast)
+                .filter(label -> "S".equals(label.getText())).findFirst().orElseThrow());
         fx(() -> {
             assertEquals(List.of(mail.getId()), backend.bimiMails);
             assertNull(backend.header);
@@ -353,6 +404,22 @@ class MailWindowTest {
             var avatars = node("mailList").lookupAll("#avatar");
             assertTrue(avatars.stream().map(Label.class::cast).anyMatch(
                     label -> label.getTooltip() != null && label.getTooltip().getText().contains("BIMI")));
+            assertTrue(avatars.contains(originalAvatar));
+            assertNotNull(originalAvatar.getGraphic());
+            return null;
+        });
+    }
+
+    @Test void logoThumbnailPaintsTheValidatedGradient() throws Exception {
+        fx(() -> {
+            var gradient = new BimiLogo.LinearGradient(0, 0, 1, 0, List.of(
+                    new BimiLogo.Stop(0, "black", 1), new BimiLogo.Stop(1, "white", 1)));
+            var logo = new BimiLogo("gradient-fixture", 0, 0, 16,
+                    List.of(new BimiLogo.Path("M0 0 L16 0 L16 16 L0 16 Z", null, false, gradient)));
+            var thumbnail = BimiThumbnail.get(logo);
+            assertNotNull(thumbnail);
+            assertTrue(thumbnail.getPixelReader().getColor(8, 32).getBrightness()
+                    < thumbnail.getPixelReader().getColor(56, 32).getBrightness());
             return null;
         });
     }
@@ -596,13 +663,14 @@ class MailWindowTest {
         public OperationHandle<InboxPage> mailbox(MailFolder value, InboxAction action, InboxCursor cursor) {
             folder = value; return inbox(action, cursor);
         }
+        boolean enableProfile;
         boolean enableAvatars;
         boolean enableBimi;
         List<UUID> bimiMails;
         Pending<Map<UUID, SenderLogo>> bimi;
         Pending<AvatarPhoto> avatar;
         public Optional<OperationHandle<AvatarPhoto>> avatar(String email) {
-            if (!enableAvatars) return Optional.empty();
+            if (email.equals(session.account().getEmail()) ? !enableProfile : !enableAvatars) return Optional.empty();
             avatar = new Pending<>(session.version()); return Optional.of(avatar);
         }
         public Optional<OperationHandle<Map<UUID, SenderLogo>>> bimi(List<UUID> mailIds) {
@@ -628,6 +696,11 @@ class MailWindowTest {
         public OperationHandle<Void> logout() { session = new SessionSnapshot(SessionSnapshot.Phase.LOGGING_OUT,null,session.version()+1); return logout = new Pending<>(session.version()); }
         public OperationHandle<InboxPage> inbox(InboxAction value, InboxCursor cursor) { action=value; return inbox = new Pending<>(session.version()); }
         public OperationHandle<MailHeader> header(UUID id) { return header = new Pending<>(session.version()); }
+        MailAttachment requestedFile;
+        public OperationHandle<String> download(UUID id, MailAttachment file) {
+            requestedFile = file;
+            return new Pending<>(session.version());
+        }
         public OperationHandle<MailPresentation> content(UUID id) { return content = new Pending<>(session.version()); }
         public OperationHandle<SendResult> send(UUID id, ComposeDraft draft) { sends++; submission=id; return send = new Pending<>(session.version()); }
         public CompletionStage<OperationResult<Void>> closeAsync() { session = new SessionSnapshot(SessionSnapshot.Phase.CLOSED,null,session.version()+1); return closed; }

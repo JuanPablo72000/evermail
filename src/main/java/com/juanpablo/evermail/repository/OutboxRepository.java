@@ -29,22 +29,32 @@ public class OutboxRepository {
         mails = new MailDAO(metadata);
     }
 
-    /** Reserves the submission ID before SMTP. Reusing the ID requires the same account, body, subject and normalized recipients. */
+    /** Reserves the submission ID before SMTP. Reusing the ID requires the same outgoing message. */
     public OutboxMessage prepare(ComposeRequest request) throws EvermailException {
-        new com.juanpablo.evermail.service.ComposeService().validate(request);
-        List<Recipient> normalized = EmailValidator.validateRecipients(request.getRecipients());
+        return prepare(request, null);
+    }
+
+    public OutboxMessage prepare(ComposeRequest input, String attachmentFingerprint) throws EvermailException {
+        ComposeRequest request = new com.juanpablo.evermail.service.ComposeService().validate(input);
+        if (request.getAttachments().isEmpty() != (attachmentFingerprint == null)) {
+            throw new IllegalArgumentException("Attachment fingerprint does not match the request");
+        }
+        List<Recipient> normalized = request.getRecipients();
         OutboxMessage existing = find(request.getAccountId(), request.getSubmissionId());
         if (existing != null) {
-            verifySame(existing, request, normalized);
+            verifySame(existing, request, attachmentFingerprint);
             return existing;
         }
         Account account = accounts.require(request.getAccountId());
-        String encrypted = security.encrypt(request.getPlainText(), keys.read(account.getKeyRef()),
+        var key = keys.read(account.getKeyRef());
+        String encrypted = security.encrypt(request.getPlainText(), key,
                 new CryptoContext(account.getId(), request.getSubmissionId(), "outbox"));
+        String fingerprintCipher = attachmentFingerprint == null ? null : security.encrypt(attachmentFingerprint, key,
+                new CryptoContext(account.getId(), request.getSubmissionId(), "outbox.attachments"));
         Instant now = Instant.now();
         OutboxDAO.Row row = new OutboxDAO.Row(request.getSubmissionId(), account.getId(),
                 "<" + request.getSubmissionId() + "@evermail.local>", request.getSubject(), encrypted,
-                DeliveryState.PENDING, now, now, null);
+                DeliveryState.PENDING, now, now, null, fingerprintCipher);
         boolean created = transactions.write(storageEstimate(encrypted, request.getSubject(), normalized), c -> {
             if (outbox.find(c, account.getId(), request.getSubmissionId()) != null) {
                 return false;
@@ -55,16 +65,16 @@ public class OutboxRepository {
         });
         OutboxMessage result = find(account.getId(), row.getId());
         if (!created) {
-            verifySame(result, request, normalized);
+            verifySame(result, request, attachmentFingerprint);
         }
         return result;
     }
 
-    private void verifySame(OutboxMessage existing, ComposeRequest request, List<Recipient> normalized) throws ValidationException {
+    private void verifySame(OutboxMessage existing, ComposeRequest request, String attachmentFingerprint) throws ValidationException {
         var oldRecipients = existing.getRecipients().stream().map(r -> r.getAddressKey() + "/" + r.getType()).sorted().toList();
-        var newRecipients = normalized.stream().map(r -> r.getAddressKey() + "/" + r.getType()).sorted().toList();
+        var newRecipients = request.getRecipients().stream().map(r -> r.getAddressKey() + "/" + r.getType()).sorted().toList();
         if (!existing.getSubject().equals(request.getSubject()) || !existing.getPlainText().equals(request.getPlainText())
-                || !oldRecipients.equals(newRecipients)) {
+                || !oldRecipients.equals(newRecipients) || !Objects.equals(existing.getAttachmentFingerprint(), attachmentFingerprint)) {
             throw new ValidationException(ErrorCode.IDEMPOTENCY_CONFLICT, "This submission already has different content");
         }
     }
@@ -75,9 +85,12 @@ public class OutboxRepository {
         if (row == null) {
             return null;
         }
-        String plain = security.decrypt(row.getBodyCipher(), keys.read(account.getKeyRef()), new CryptoContext(accountId, id, "outbox"));
+        var key = keys.read(account.getKeyRef());
+        String plain = security.decrypt(row.getBodyCipher(), key, new CryptoContext(accountId, id, "outbox"));
+        String fingerprint = row.getAttachmentFingerprintCipher() == null ? null
+                : security.decrypt(row.getAttachmentFingerprintCipher(), key, new CryptoContext(accountId, id, "outbox.attachments"));
         return new OutboxMessage(id, accountId, row.getMessageId(), row.getSubject(), plain,
-                transactions.read(c -> recipients.find(c, id, true)), row.getState(), row.getCreatedAt(), row.getUpdatedAt(), row.getError());
+                transactions.read(c -> recipients.find(c, id, true)), row.getState(), row.getCreatedAt(), row.getUpdatedAt(), row.getError(), fingerprint);
     }
 
     public boolean claim(UUID accountId, UUID id) throws EvermailException {
@@ -104,7 +117,8 @@ public class OutboxRepository {
         }
         Account account = accounts.require(accountId);
         UUID mailId = UUID.nameUUIDFromBytes(("sent/" + id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        String cipher = security.encrypt(message.getPlainText(), keys.read(account.getKeyRef()), new CryptoContext(accountId, mailId, "body"));
+        String cipher = security.encrypt(StoredBody.encodeText(message.getPlainText()), keys.read(account.getKeyRef()),
+                new CryptoContext(accountId, mailId, StoredBody.FIELD));
         return transactions.write(storageEstimate(cipher, message.getSubject(), message.getRecipients()), c -> {
             OutboxDAO.Row row = outbox.find(c, accountId, id);
             if (row.getState() == DeliveryState.RECORDED) {
@@ -115,7 +129,7 @@ public class OutboxRepository {
             }
             mails.insert(c, new MailDAO.Row(new MailHeader(mailId, accountId, MailDirection.SENT, null,
                     row.getMessageId(), id, account.getEmail(), account.getDisplayName(), row.getSubject(),
-                    row.getUpdatedAt(), true, true), cipher));
+                    row.getUpdatedAt(), true, true), cipher, 1));
             recipients.replace(c, mailId, message.getRecipients(), false);
             outbox.transition(c, accountId, id, DeliveryState.ACCEPTED, DeliveryState.RECORDED, null);
             return new SendResult(id, DeliveryState.RECORDED, mailId, null);

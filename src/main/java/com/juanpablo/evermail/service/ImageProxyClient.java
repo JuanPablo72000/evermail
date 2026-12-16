@@ -15,10 +15,12 @@ import java.util.concurrent.*;
 public final class ImageProxyClient {
     record Download(String data, boolean denied) { }
     static final Download UNAVAILABLE = new Download(null, false);
-    private static final HttpClient HTTP = HttpClient.newBuilder()
+    static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
     private final URI endpoint;
+    private static final Gson JSON = new Gson();
     private final String key;
+    private final String header;
 
     public ImageProxyClient(EnvConfig config) {
         String url = config.imageProxyUrl(), secret = config.imageProxyKey();
@@ -28,11 +30,22 @@ public final class ImageProxyClient {
             if (uri.getRawQuery() == null && uri.getRawFragment() == null) candidate = uri;
         }
         endpoint = candidate;
+        header = "x-functions-key";
         key = secret == null ? "" : secret.strip();
     }
 
     // Local fake server for transport tests; production configuration always requires HTTPS.
-    ImageProxyClient(URI endpoint, String key) { this.endpoint = endpoint; this.key = key; }
+    ImageProxyClient(URI endpoint, String key) { this(endpoint, "x-functions-key", key); }
+
+    private ImageProxyClient(URI endpoint, String header, String key) {
+        this.endpoint = endpoint;
+        this.header = header;
+        this.key = key;
+    }
+
+    static ImageProxyClient session(URI endpoint, String value) {
+        return new ImageProxyClient(endpoint, "Authorization", "Bearer " + value);
+    }
 
     public boolean configured() { return endpoint != null && !key.isBlank(); }
 
@@ -42,9 +55,9 @@ public final class ImageProxyClient {
 
     CompletableFuture<HttpResponse<byte[]>> requestBimi(String domain, long millis) {
         HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(millis))
-                .header("x-functions-key", key).header("Content-Type", "application/json")
+                .header(header, key).header("Content-Type", "application/json")
                 .header("Accept", "application/vnd.evermail.bimi+svg")
-                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("bimiDomain", domain)))).build();
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(Map.of("bimiDomain", domain)))).build();
         return HTTP.sendAsync(request, info -> new LimitedBody(32 * 1024));
     }
 
@@ -55,9 +68,9 @@ public final class ImageProxyClient {
             long millis = Math.min(9000, deadline.remainingMillis() - 500L);
             if (millis <= 0) return UNAVAILABLE;
             HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(millis))
-                    .header("x-functions-key", key).header("Content-Type", "application/json")
+                    .header(header, key).header("Content-Type", "application/json")
                     .header("Accept", "image/png,image/jpeg,image/gif")
-                    .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(Map.of("url", url)))).build();
+                    .POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(Map.of("url", url)))).build();
             pending = HTTP.sendAsync(request, info -> new LimitedBody(AppConstants.MAX_INLINE_IMAGE_BYTES));
             HttpResponse<byte[]> response = pending.get(millis, TimeUnit.MILLISECONDS);
             int status = response.statusCode();

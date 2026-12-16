@@ -399,6 +399,20 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
 
         @Override
         public RemoteMailContent fetchContent(RemoteMailId id, Deadline deadline) throws EvermailException {
+            return withMessage(id, deadline, HybridMime::extract);
+        }
+
+        @Override
+        public String download(RemoteMailId id, MailAttachment file, Deadline deadline) throws EvermailException {
+            return withMessage(id, deadline, (message, budget) ->
+                    com.juanpablo.evermail.util.AttachmentDownloads.download(message, file, budget));
+        }
+
+        private interface MessageReader<T> {
+            T read(Message message, Deadline deadline) throws Exception;
+        }
+
+        private <T> T withMessage(RemoteMailId id, Deadline deadline, MessageReader<T> reader) throws EvermailException {
             try {
                 deadline.check();
                 if (id.getFolder() != role || !id.getMailboxName().equals(folder.getFullName())
@@ -413,9 +427,7 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
                 profile.add(FetchProfile.Item.CONTENT_INFO);
                 profile.add(FetchProfile.Item.ENVELOPE);
                 folder.fetch(new Message[]{message}, profile);
-                RemoteMailContent content = HybridMime.extract(message, deadline);
-                deadline.check();
-                return content;
+                return reader.read(message, deadline);
             } catch (StackOverflowError malformed) {
                 throw fetchError(new java.io.IOException("IMAP structure exceeds limit"));
             } catch (Exception e) {
@@ -456,26 +468,12 @@ public class MailSessionProvider implements MailGateway, AutoCloseable {
         }
 
         @Override
-        public Outcome submit(OutboxMessage outgoing, Deadline deadline) throws EvermailException {
+        public Outcome submit(OutboxMessage outgoing, List<OutgoingAttachment> attachments, Deadline deadline) throws EvermailException {
             try {
                 deadline.check();
-                MimeMessage message = new MimeMessage(session);
-                message.setFrom(new InternetAddress(sender));
-                List<Address> envelope = new ArrayList<>();
-                for (Recipient recipient : outgoing.getRecipients()) {
-                    InternetAddress address = new InternetAddress(recipient.getEmail());
-                    envelope.add(address);
-                    if (recipient.getType() != RecipientType.BCC) {
-                        message.addRecipient(recipient.getType() == RecipientType.TO ? Message.RecipientType.TO : Message.RecipientType.CC, address);
-                    }
-                }
-                message.setSubject(outgoing.getSubject(), "UTF-8");
-                message.setText(outgoing.getPlainText(), "UTF-8");
-                message.setSentDate(new Date());
-                message.saveChanges();
-                message.setHeader("Message-ID", outgoing.getMessageId());
+                SmtpMessage message = SmtpMessage.create(session, sender, outgoing, attachments);
                 deadline.check();
-                transport.sendMessage(message, envelope.toArray(Address[]::new));
+                transport.sendMessage(message.mime(), message.envelope());
                 return Outcome.ACCEPTED;
             } catch (SendFailedException e) {
                 if (e.getValidSentAddresses() != null && e.getValidSentAddresses().length > 0) {

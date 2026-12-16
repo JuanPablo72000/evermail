@@ -26,6 +26,19 @@ class GooglePeopleClientTest {
         return "{\"emailAddresses\":[{\"value\":\"" + email + "\"}],\"photos\":[{\"url\":\"" + url + "\"}]}";
     }
 
+    @Test void profileSkipsDefaultAndUntrustedPhotosAndHandlesDeniedAccess() throws Exception {
+        var client = new GooglePeopleClient((uri, token, maximum, d) -> {
+            assertEquals("people.googleapis.com", uri.getHost());
+            return json(200, """
+                    {"photos":[{"default":true,"url":"https://lh3.googleusercontent.com/default"},
+                    {"url":"https://example.com/untrusted"}]}
+                    """);
+        }, Clock.systemUTC());
+        assertEquals(AvatarPhoto.Status.ABSENT, client.profile("token", deadline()).status());
+        var denied = new GooglePeopleClient((uri, token, maximum, d) -> json(403, "{}"), Clock.systemUTC());
+        assertEquals(AvatarPhoto.Status.UNAVAILABLE, denied.profile("token", deadline()).status());
+    }
+
     @Test void paginatesBothSourcesAndMatchesExactEmailWithoutSendingTokenToPhotos() throws Exception {
         List<String> calls = new ArrayList<>();
         byte[] image = png();

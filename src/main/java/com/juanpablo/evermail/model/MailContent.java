@@ -2,38 +2,47 @@ package com.juanpablo.evermail.model;
 
 import lombok.Value;
 import lombok.ToString;
-import java.time.Instant;
 import java.util.UUID;
 import java.util.List;
 
 @Value
 @ToString(onlyExplicitlyIncluded = true)
 public class MailContent {
+    public enum Coverage { COMPLETE, TEXT_ONLY, MISSING_ATTACHMENTS, MISSING_RESOURCES }
+
     UUID mailId;
     String plainText;
     String html;
     boolean blockedRemoteImages;
-    boolean legacyTextOnly;
     List<Recipient> recipients;
-    boolean legacyImageReferences;
+    List<MailAttachment> attachments;
+    Coverage coverage;
 
     public MailContent(UUID mailId, String plainText, List<Recipient> recipients) {
-        this(mailId, plainText, null, false, false, recipients);
+        this(mailId, plainText, null, false, recipients);
     }
 
-    public MailContent(UUID mailId, String plainText, String html, boolean blockedRemoteImages,
-                       boolean legacyTextOnly, List<Recipient> recipients) {
-        this(mailId, plainText, html, blockedRemoteImages, legacyTextOnly, recipients, false);
+    public MailContent(UUID mailId, String plainText, String html, boolean blocked, List<Recipient> recipients) {
+        this(mailId, plainText, html, blocked, recipients, List.of(), Coverage.COMPLETE);
     }
 
-    public MailContent(UUID mailId, String plainText, String html, boolean blockedRemoteImages,
-                       boolean legacyTextOnly, List<Recipient> recipients, boolean legacyImageReferences) {
+    public MailContent(UUID mailId, String plainText, String html, boolean blocked, List<Recipient> recipients,
+                       List<MailAttachment> attachments, Coverage coverage) {
         this.mailId = mailId;
         this.plainText = plainText;
         this.html = html;
-        this.blockedRemoteImages = blockedRemoteImages;
-        this.legacyTextOnly = legacyTextOnly;
+        this.blockedRemoteImages = blocked;
         this.recipients = List.copyOf(recipients);
-        this.legacyImageReferences = legacyImageReferences;
+        this.attachments = List.copyOf(attachments);
+        this.coverage = coverage;
+    }
+
+    public boolean canRestoreFormatting() { return coverage == Coverage.TEXT_ONLY; }
+    public boolean missingResources() { return coverage == Coverage.MISSING_RESOURCES; }
+    public boolean needsRefresh() { return missingResources() || coverage == Coverage.MISSING_ATTACHMENTS; }
+
+    public MailContent withBlockedImages(boolean blocked) {
+        return blocked == blockedRemoteImages ? this
+                : new MailContent(mailId, plainText, html, blocked, recipients, attachments, coverage);
     }
 }

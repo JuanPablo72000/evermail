@@ -32,6 +32,8 @@ public final class BimiIndicator {
     private static final int MAX_BYTES = 32_768;
     private static final int MAX_PATHS = 48;
     private static final int MAX_SEGMENTS = 2_048;
+    private static final int MAX_GRADIENTS = 8;
+    private static final int MAX_STOPS = 16;
     private static final String SVG = "http://www.w3.org/2000/svg";
     private static final Pattern RECEIVED_BY_GMAIL = Pattern.compile("(?i)^from[ \\t]+[^ \\t();]+"
             + "(?:[ \\t]+\\[[^\\] \\t]+\\])?[ \\t]+by[ \\t]+mx\\.google\\.com(?=[ \\t;])");
@@ -43,6 +45,9 @@ public final class BimiIndicator {
     private static final Pattern PROPERTY = Pattern.compile("[ \\t]+([a-zA-Z][a-zA-Z0-9.-]*)[ \\t]*=[ \\t]*"
             + "(?:\"((?:[^\"\\\\]|\\\\.)*)\"|([^ \\t\"();]+))(?=$|[ \\t])");
     private static final Pattern PAINT = Pattern.compile("(?i)#[0-9a-f]{3}(?:[0-9a-f]{3})?|black|white|none");
+    private static final String SVG_ID = "[a-zA-Z_][a-zA-Z0-9_.:-]{0,63}";
+    private static final Pattern GRADIENT_ID = Pattern.compile(SVG_ID);
+    private static final Pattern GRADIENT_REFERENCE = Pattern.compile("url\\(#(" + SVG_ID + ")\\)");
     private static final Pattern NUMBER = Pattern.compile("[+-]?(?:[0-9]{1,7}(?:\\.[0-9]{0,8})?|\\.[0-9]{1,8})(?:[eE][+-]?[0-9]{1,2})?");
 
     private BimiIndicator() { }
@@ -321,18 +326,19 @@ public final class BimiIndicator {
 
     private static BimiLogo parseArtwork(byte[] bytes, String digest, Deadline deadline)
             throws XMLStreamException, EvermailException {
-        // Strict UTF-8 input and a closed grammar. Only coordinates and flat paint leave this parser.
+        // Strict UTF-8 and a closed grammar. Only coordinates and normalized paint leave this parser.
         var factory = XMLInputFactory.newDefaultFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
         factory.setXMLResolver((publicId, systemId, base, namespace) -> { throw new XMLStreamException("External reference"); });
         XMLStreamReader xml = factory.createXMLStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8.name());
         List<BimiLogo.Path> paths = new ArrayList<>();
+        Map<String, BimiLogo.LinearGradient> gradients = new HashMap<>();
         Deque<Paint> paints = new ArrayDeque<>();
         paints.push(new Paint("black", false));
         double x = 0, y = 0, side = 0;
         int events = 0, segments = 0;
-        boolean root = false;
+        boolean root = false, definitions = false;
         try {
             while (xml.hasNext()) {
                 deadline.check();
@@ -341,6 +347,19 @@ public final class BimiIndicator {
                     case XMLStreamConstants.START_ELEMENT -> {
                         if (!SVG.equals(xml.getNamespaceURI()) || paints.size() > 8) return null;
                         String element = xml.getLocalName();
+                        if (element.equals("linearGradient")) {
+                            if (!root || (!definitions && paints.size() != 2) || gradients.size() >= MAX_GRADIENTS) return null;
+                            var entry = readGradient(xml, deadline);
+                            if (entry == null || gradients.putIfAbsent(entry.getKey(), entry.getValue()) != null) return null;
+                            continue;
+                        }
+                        if (definitions) return null;
+                        if (element.equals("defs")) {
+                            if (!root || paints.size() != 2 || xml.getAttributeCount() != 0) return null;
+                            definitions = true;
+                            paints.push(paints.peek());
+                            continue;
+                        }
                         if (element.equals("title") || element.equals("desc")) {
                             if (paints.size() != 2 || xml.getAttributeCount() != 0 || xml.getElementText().length() > 256)
                                 return null;
@@ -349,14 +368,29 @@ public final class BimiIndicator {
                         Paint paint = paints.peek();
                         String box = null, data = null;
                         double rectX = 0, rectY = 0, rectWidth = 0, rectHeight = 0;
+                        double centerX = 0, centerY = 0, radiusX = 0, radiusY = 0;
                         for (int i = 0; i < xml.getAttributeCount(); i++) {
-                            if (xml.getAttributeNamespace(i) != null) return null;
                             String value = xml.getAttributeValue(i);
+                            String namespace = xml.getAttributeNamespace(i);
+                            if (javax.xml.XMLConstants.XML_NS_URI.equals(namespace)
+                                    && xml.getAttributeLocalName(i).equals("space")
+                                    && (value.equals("preserve") || value.equals("default"))) continue;
+                            if (namespace != null) return null;
                             switch (xml.getAttributeLocalName(i)) {
                                 case "viewBox" -> { if (!element.equals("svg")) return null; box = value; }
                                 case "version" -> { if (!element.equals("svg") || !value.equals("1.2")) return null; }
                                 case "baseProfile" -> { if (!element.equals("svg") || !value.equals("tiny-ps")) return null; }
                                 case "d" -> { if (!element.equals("path")) return null; data = value; }
+                                case "id" -> { if (value.length() > 128) return null; }
+                                case "cx" -> { if (!ellipse(element)) return null; centerX = number(value); }
+                                case "cy" -> { if (!ellipse(element)) return null; centerY = number(value); }
+                                case "r" -> { if (!element.equals("circle")) return null; radiusX = radiusY = number(value); }
+                                case "rx" -> { if (!element.equals("ellipse")) return null; radiusX = number(value); }
+                                case "ry" -> { if (!element.equals("ellipse")) return null; radiusY = number(value); }
+                                case "points" -> {
+                                    if (!element.equals("polygon")) return null;
+                                    data = polygon(value);
+                                }
                                 case "x" -> { if (!element.equals("rect")) return null; rectX = number(value); }
                                 case "y" -> { if (!element.equals("rect")) return null; rectY = number(value); }
                                 case "width" -> {
@@ -368,7 +402,7 @@ public final class BimiIndicator {
                                     else if (!element.equals("svg") || number(value) <= 0) return null;
                                 }
                                 case "fill" -> {
-                                    if (!PAINT.matcher(value).matches()) return null;
+                                    if (!PAINT.matcher(value).matches() && !GRADIENT_REFERENCE.matcher(value).matches()) return null;
                                     paint = new Paint(value, paint.evenOdd());
                                 }
                                 case "fill-rule" -> {
@@ -385,11 +419,17 @@ public final class BimiIndicator {
                             if (bounds.length != 4) return null;
                             x = number(bounds[0]); y = number(bounds[1]); side = number(bounds[2]);
                             if (side < 1 || side != number(bounds[3])) return null;
-                        } else if (element.equals("path") || element.equals("rect")) {
+                        } else if (element.equals("path") || element.equals("rect") || element.equals("polygon") || ellipse(element)) {
                             if (element.equals("rect")) {
                                 if (rectWidth <= 0 || rectHeight <= 0) return null;
                                 data = "M " + rectX + " " + rectY + " h " + rectWidth
                                         + " v " + rectHeight + " h " + -rectWidth + " Z";
+                            }
+                            if (ellipse(element)) {
+                                if (radiusX <= 0 || radiusY <= 0) return null;
+                                data = "M " + centerX + " " + centerY + " m " + -radiusX + " 0 a " + radiusX
+                                        + " " + radiusY + " 0 1 0 " + (2 * radiusX) + " 0 a " + radiusX + " " + radiusY
+                                        + " 0 1 0 " + (-2 * radiusX) + " 0 Z";
                             }
                             if (!root || paints.size() < 2 || data == null || paths.size() >= MAX_PATHS) return null;
                             segments += checkPath(data);
@@ -401,13 +441,25 @@ public final class BimiIndicator {
                         } else if (!element.equals("g") || !root || paints.size() < 2) return null;
                         paints.push(paint);
                     }
-                    case XMLStreamConstants.END_ELEMENT -> paints.pop();
+                    case XMLStreamConstants.END_ELEMENT -> {
+                        if (xml.getLocalName().equals("defs")) definitions = false;
+                        paints.pop();
+                    }
                     case XMLStreamConstants.DTD, XMLStreamConstants.ENTITY_REFERENCE,
                          XMLStreamConstants.PROCESSING_INSTRUCTION -> { return null; }
                     case XMLStreamConstants.CHARACTERS, XMLStreamConstants.CDATA -> {
                         if (!xml.isWhiteSpace()) return null;
                     }
                     default -> { }
+                }
+            }
+            for (int i = 0; i < paths.size(); i++) {
+                BimiLogo.Path path = paths.get(i);
+                var reference = GRADIENT_REFERENCE.matcher(path.fill());
+                if (reference.matches()) {
+                    var gradient = gradients.get(reference.group(1));
+                    if (gradient == null) return null;
+                    paths.set(i, new BimiLogo.Path(path.data(), null, path.evenOdd(), gradient));
                 }
             }
             return paths.isEmpty() ? null : new BimiLogo(digest, x, y, side, paths);
@@ -417,6 +469,81 @@ public final class BimiIndicator {
     }
 
     private record Paint(String color, boolean evenOdd) { }
+
+    private static Map.Entry<String, BimiLogo.LinearGradient> readGradient(XMLStreamReader xml, Deadline deadline)
+            throws XMLStreamException, EvermailException {
+        String id = null;
+        double x1 = 0, y1 = 0, x2 = 1, y2 = 0;
+        for (int i = 0; i < xml.getAttributeCount(); i++) {
+            if (xml.getAttributeNamespace(i) != null) return null;
+            String value = xml.getAttributeValue(i);
+            switch (xml.getAttributeLocalName(i)) {
+                case "id" -> { if (!GRADIENT_ID.matcher(value).matches()) return null; id = value; }
+                case "x1" -> x1 = fraction(value, -4, 4);
+                case "y1" -> y1 = fraction(value, -4, 4);
+                case "x2" -> x2 = fraction(value, -4, 4);
+                case "y2" -> y2 = fraction(value, -4, 4);
+                case "gradientUnits" -> { if (!value.equals("objectBoundingBox")) return null; }
+                case "spreadMethod" -> { if (!value.equals("pad")) return null; }
+                default -> { return null; }
+            }
+        }
+        if (id == null) return null;
+        List<BimiLogo.Stop> stops = new ArrayList<>();
+        for (int tag = gradientTag(xml, deadline); tag != XMLStreamConstants.END_ELEMENT; tag = gradientTag(xml, deadline)) {
+            if (tag != XMLStreamConstants.START_ELEMENT || !SVG.equals(xml.getNamespaceURI())
+                    || !xml.getLocalName().equals("stop") || stops.size() >= MAX_STOPS) return null;
+            String color = "black";
+            double offset = 0, opacity = 1;
+            for (int i = 0; i < xml.getAttributeCount(); i++) {
+                if (xml.getAttributeNamespace(i) != null) return null;
+                String value = xml.getAttributeValue(i);
+                switch (xml.getAttributeLocalName(i)) {
+                    case "offset" -> offset = fraction(value, 0, 1);
+                    case "stop-opacity" -> opacity = fraction(value, 0, 1);
+                    case "stop-color" -> {
+                        if (!PAINT.matcher(value).matches() || value.equalsIgnoreCase("none")) return null;
+                        color = value;
+                    }
+                    default -> { return null; }
+                }
+            }
+            if (gradientTag(xml, deadline) != XMLStreamConstants.END_ELEMENT) return null;
+            if (!stops.isEmpty()) offset = Math.max(offset, stops.getLast().offset());
+            stops.add(new BimiLogo.Stop(offset, color, opacity));
+        }
+        return stops.isEmpty() ? null : Map.entry(id, new BimiLogo.LinearGradient(x1, y1, x2, y2, stops));
+    }
+
+    private static int gradientTag(XMLStreamReader xml, Deadline deadline) throws XMLStreamException, EvermailException {
+        while (xml.hasNext()) {
+            deadline.check();
+            int event = xml.next();
+            if (event == XMLStreamConstants.START_ELEMENT || event == XMLStreamConstants.END_ELEMENT) return event;
+            if (event == XMLStreamConstants.COMMENT || ((event == XMLStreamConstants.CHARACTERS
+                    || event == XMLStreamConstants.CDATA) && xml.isWhiteSpace())) continue;
+            break;
+        }
+        throw new XMLStreamException("Unexpected gradient content");
+    }
+
+    private static double fraction(String value, double min, double max) {
+        boolean percent = value.endsWith("%");
+        double result = percent ? number(value.substring(0, value.length() - 1)) / 100 : number(value);
+        if (result < min || result > max) throw new IllegalArgumentException("Gradient value exceeds budget");
+        return result;
+    }
+
+    private static boolean ellipse(String element) { return element.equals("circle") || element.equals("ellipse"); }
+
+    private static String polygon(String points) {
+        if (points.length() > 16_384) return null;
+        String[] coordinates = points.strip().split("[,\\s]+");
+        if (coordinates.length < 6 || coordinates.length % 2 != 0 || coordinates.length > MAX_SEGMENTS - 3) return null;
+        for (String coordinate : coordinates) number(coordinate);
+        return "M " + coordinates[0] + " " + coordinates[1] + " L "
+                + String.join(" ", Arrays.copyOfRange(coordinates, 2, coordinates.length)) + " Z";
+    }
 
     private static double number(String value) {
         if (!NUMBER.matcher(value).matches()) throw new IllegalArgumentException("Invalid coordinate");

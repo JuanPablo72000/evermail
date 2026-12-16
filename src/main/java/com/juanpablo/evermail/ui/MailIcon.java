@@ -44,7 +44,6 @@ public final class MailIcon extends StackPane {
         getChildren().setAll(image);
         String file = switch (value) {
             case "notes" -> "8-282-imgNotas";
-            case "calendar" -> "8-282-imgCalendario";
             case "send" -> "8-282-imgSend";
             case "draft" -> "8-282-imgGroup2";
             case "logout" -> "8-282-imgGroup";

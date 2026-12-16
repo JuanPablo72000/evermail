@@ -1,12 +1,15 @@
 package com.juanpablo.evermail.diagnostics;
 
 import com.juanpablo.evermail.config.Deadline;
+import com.juanpablo.evermail.config.AppConstants;
 import com.juanpablo.evermail.config.EnvConfig;
 import com.juanpablo.evermail.config.StorageConfig;
 import com.juanpablo.evermail.model.AvatarPhoto;
 import com.juanpablo.evermail.model.CryptoContext;
 import com.juanpablo.evermail.model.OAuthCredentials;
 import com.juanpablo.evermail.model.OAuthProvider;
+import com.juanpablo.evermail.model.SenderLogo;
+import com.juanpablo.evermail.service.BimiIndicator;
 import com.juanpablo.evermail.service.GooglePeopleClient;
 import com.juanpablo.evermail.service.MailSessionProvider;
 import com.juanpablo.evermail.service.OAuthClient;
@@ -17,8 +20,10 @@ import jakarta.mail.FetchProfile;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
 import jakarta.mail.Session;
+import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.InternetAddress;
 import org.sqlite.SQLiteConfig;
+import org.eclipse.angus.mail.imap.IMAPFolder;
 
 import java.nio.file.Files;
 import java.sql.DriverManager;
@@ -37,7 +42,8 @@ public final class AvatarDiagnostics {
 
     public static void main(String[] args) {
         try {
-            run(Arrays.asList(args).contains("--inbox"));
+            var flags = Arrays.asList(args);
+            run(flags.contains("--inbox"), flags.contains("--bimi"));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             System.out.println("AVATAR_DIAGNOSTIC_FAILED=InterruptedException");
@@ -46,7 +52,7 @@ public final class AvatarDiagnostics {
         }
     }
 
-    private static void run(boolean inspectInbox) throws Exception {
+    private static void run(boolean inspectInbox, boolean inspectBimi) throws Exception {
         var path = StorageConfig.databasePath();
         if (!Files.isRegularFile(path)) {
             System.out.println("NO_SAVED_DATABASE");
@@ -77,6 +83,14 @@ public final class AvatarDiagnostics {
             accountEmail = row.getString(6);
         }
         // Release SQLite's read lock before network I/O so diagnostics do not stall the running app.
+        if (inspectBimi) {
+            if (credentials.getExpiresAt().isBefore(Instant.now().plusSeconds(10))) {
+                System.out.println("BIMI_DIAGNOSTIC=TOKEN_EXPIRED");
+                return;
+            }
+            inspectBimi(accountEmail, credentials.getAccessToken());
+            return;
+        }
         if (credentials.getExpiresAt().isBefore(Instant.now().plusSeconds(30))) {
             credentials = new OAuthClient().refresh(new EnvConfig().loadProvider(OAuthProvider.GOOGLE), credentials,
                     Deadline.after(Duration.ofSeconds(20)));
@@ -90,6 +104,83 @@ public final class AvatarDiagnostics {
                 credentials.getAccessToken(), Deadline.after(Duration.ofSeconds(15))));
         if (inspectInbox) {
             inspectInbox(accountEmail, credentials.getAccessToken(), client);
+        }
+    }
+
+    private static void inspectBimi(String accountEmail, String accessToken) throws Exception {
+        try (var store = Session.getInstance(MailSessionProvider.imapProperties(8000)).getStore("imaps")) {
+            store.connect(OAuthProvider.GOOGLE.getImapHost(), OAuthProvider.GOOGLE.getImapPort(), accountEmail, accessToken);
+            Folder inbox = store.getFolder("INBOX");
+            inbox.open(Folder.READ_ONLY);
+            try {
+                int end = inbox.getMessageCount();
+                int sampled = 0, embedded = 0, stamped = 0;
+                Map<String, Integer> diagnostics = new java.util.TreeMap<>();
+                if (end > 0 && inbox instanceof IMAPFolder imap) {
+                    Message[] messages = inbox.getMessages(Math.max(1, end - 23), end);
+                    var profile = new FetchProfile();
+                    profile.add("BIMI-Indicator");
+                    profile.add("Authentication-Results");
+                    profile.add(FetchProfile.Item.ENVELOPE);
+                    profile.add(UIDFolder.FetchProfileItem.UID);
+                    inbox.fetch(messages, profile);
+                    var deadline = Deadline.after(Duration.ofSeconds(30));
+                    Map<Long, String> senders = new java.util.LinkedHashMap<>();
+                    for (Message message : messages) {
+                        deadline.check();
+                        sampled++;
+                        if (message.getHeader("BIMI-Indicator") != null) embedded++;
+                        String[] auth = message.getHeader("Authentication-Results");
+                        if (auth != null && Arrays.stream(auth).anyMatch(
+                                value -> value.toLowerCase(java.util.Locale.ROOT).contains("bimi=pass"))) stamped++;
+                        Address[] from = message.getFrom();
+                        if (from != null && from.length == 1 && from[0] instanceof InternetAddress sender) {
+                            String address = sender.getAddress();
+                            int at = address == null ? -1 : address.lastIndexOf('@');
+                            if (at > 0) {
+                                long uid = imap.getUID(message);
+                                senders.put(uid, address);
+                            }
+                        }
+                    }
+                    Map<Long, SenderLogo> sequential = new HashMap<>();
+                    long started = System.nanoTime();
+                    for (var entry : senders.entrySet()) {
+                        SenderLogo logo = BimiIndicator.readGmail(imap, entry.getKey(), accountEmail, entry.getValue(), deadline,
+                                label -> diagnostics.merge(label, 1, Integer::sum));
+                        if (logo != null) sequential.put(entry.getKey(), logo);
+                    }
+                    System.out.println("SEQUENTIAL_SCAN_MS=" + java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                    System.out.println("SEQUENTIAL_FETCHES=" + senders.size());
+                    Map<Long, SenderLogo> batched = new HashMap<>();
+                    Map<Long, String> batch = new java.util.LinkedHashMap<>();
+                    int fetches = 0;
+                    started = System.nanoTime();
+                    for (var entry : senders.entrySet()) {
+                        batch.put(entry.getKey(), entry.getValue());
+                        if (batch.size() == AppConstants.BIMI_BATCH_SIZE) {
+                            batched.putAll(BimiIndicator.readGmail(imap, batch, accountEmail, deadline));
+                            batch.clear();
+                            fetches++;
+                        }
+                    }
+                    if (!batch.isEmpty()) {
+                        batched.putAll(BimiIndicator.readGmail(imap, batch, accountEmail, deadline));
+                        fetches++;
+                    }
+                    System.out.println("BATCH_SCAN_MS=" + java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                    System.out.println("BATCH_FETCHES=" + fetches);
+                    System.out.println("SAME_RESULTS=" + batched.equals(sequential));
+                    System.out.println("DNS_LOOKUPS_ELIGIBLE=" + batched.values().stream()
+                            .filter(SenderLogo.Published.class::isInstance).count());
+                }
+                System.out.println("BIMI_SAMPLE=" + sampled);
+                System.out.println("BIMI_EMBEDDED=" + embedded);
+                System.out.println("BIMI_PASS_STAMP=" + stamped);
+                diagnostics.forEach((label, count) -> System.out.println(label + "=" + count));
+            } finally {
+                inbox.close(false);
+            }
         }
     }
 
