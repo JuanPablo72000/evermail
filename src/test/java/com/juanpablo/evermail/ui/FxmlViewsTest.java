@@ -174,11 +174,14 @@ class FxmlViewsTest {
             var hintBounds = hint.localToScene(hint.getLayoutBounds());
             assertEquals((addBounds.getMaxX() + dropBounds.getMaxX()) / 2, hintBounds.getCenterX(), 1);
             assertEquals(dropBounds.getCenterY(), hintBounds.getCenterY(), 1);
-            var dragHighlight = javafx.css.PseudoClass.getPseudoClass("file-drag");
-            dropArea.pseudoClassStateChanged(dragHighlight, true);
+            controller.highlightDropArea(true);
+            controller.highlightDropArea(true);
+            root.applyCss();
+            var region = (javafx.scene.layout.Region) dropArea;
+            assertEquals(javafx.scene.paint.Color.web("#5c496c"), region.getBackground().getFills().getFirst().getFill());
             save(dropArea.snapshot(null, null), "compose-drop-area.png");
             controller.renderAttachments(List.of(), false);
-            assertFalse(dropArea.getPseudoClassStates().contains(dragHighlight));
+            assertFalse(dropArea.getStyleClass().contains("file-drag"));
             assertFalse(hint.isVisible());
             controller.renderAttachments(files, true);
             root.applyCss(); root.layout();

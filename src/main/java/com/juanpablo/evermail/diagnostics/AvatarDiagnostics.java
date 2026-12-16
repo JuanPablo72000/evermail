@@ -37,6 +37,13 @@ import java.util.UUID;
 
 /** Read-only database access and People GETs. Never logs identities, credentials or provider payloads. */
 public final class AvatarDiagnostics {
+    // The IDE may resolve account against the pre-migration database. Tested against the current schema.
+    @SuppressWarnings("SqlResolve")
+    static final String ACTIVE_GOOGLE_ACCOUNT = """
+            SELECT id_account,key_ref,access_token_cipher,refresh_token_cipher,token_expires_at,email
+            FROM account WHERE provider='GOOGLE' AND status='ACTIVE' LIMIT 1
+            """;
+
     private AvatarDiagnostics() {
     }
 
@@ -65,10 +72,7 @@ public final class AvatarDiagnostics {
         String accountEmail;
         try (var database = DriverManager.getConnection("jdbc:sqlite:" + path, config.toProperties());
              var keys = new OsKeyStoreService(security);
-             var statement = database.prepareStatement("""
-                     SELECT id_account,key_ref,access_token_cipher,refresh_token_cipher,token_expires_at,email
-                     FROM account WHERE provider='GOOGLE' AND status='ACTIVE' LIMIT 1
-                     """);
+             var statement = database.prepareStatement(ACTIVE_GOOGLE_ACCOUNT);
              var row = statement.executeQuery()) {
             if (!row.next()) {
                 System.out.println("NO_ACTIVE_GOOGLE_ACCOUNT");

@@ -6,7 +6,7 @@
 .compose-actions { -fx-hgap: 5.95em; -fx-vgap: 0.4em; -fx-alignment: center; }
 .compose-actions .button { -fx-min-width: 6.25em; -fx-pref-height: 2.08333em; }
 .attachment-space { -fx-background-color: #56505d; -fx-background-radius: 0.6em; -fx-border-color: transparent; -fx-border-radius: 0.6em; -fx-padding: 0.25em 0.45em; -fx-spacing: 0.55em; -fx-alignment: center-left; -fx-min-height: 6.3em; -fx-pref-height: 6.3em; }
-.attachment-space:file-drag { -fx-background-color: #5c496c; -fx-border-color: #e2caff; }
+.attachment-space.file-drag { -fx-background-color: #5c496c; -fx-border-color: #e2caff; }
 .attachment-hint { -fx-font-size: 1.15em; -fx-text-fill: rgba(235,226,240,0.86); -fx-padding: 0 0.4em; }
 .attachment-cards { -fx-spacing: 0.55em; }
 .attachment-card, .button.attachment-add { -fx-min-width: 5.15em; -fx-pref-width: 5.15em; -fx-max-width: 5.15em; -fx-min-height: 5.15em; -fx-pref-height: 5.15em; -fx-max-height: 5.15em; -fx-background-radius: 0.45em; }

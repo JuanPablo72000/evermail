@@ -60,9 +60,11 @@ class ReferenceSite {
             }
         }
         Files.createDirectories(assets);
-        for (String file : List.of("evermail.css", "language.js")) {
-            Files.copy(tools.resolve(file), assets.resolve(file), REPLACE_EXISTING);
-        }
+        Files.copy(tools.resolve("language.js"), assets.resolve("language.js"), REPLACE_EXISTING);
+        // Gradle places the bundled fonts beside the generated stylesheet.
+        String css = Files.readString(tools.resolve("evermail.css"));
+        Files.writeString(assets.resolve("evermail.css"),
+                css.replace("../../src/main/resources/com/juanpablo/evermail/fonts/", "fonts/"));
         Files.copy(figures.resolve("ventana-correo.png"), assets.resolve("ventana-correo.png"), REPLACE_EXISTING);
         Files.copy(figures.resolve("adjuntos-arrastrar.png"), assets.resolve("adjuntos-arrastrar.png"), REPLACE_EXISTING);
         Map<String, String> figureLabels = readPairs(tools.resolve("figures-en.tsv"));

@@ -35,6 +35,8 @@ final class ArchiveMigration {
         }
         // Keep the source consistent if recovery finishes a previously interrupted logout.
         try (var statement = c.createStatement()) {
+            // Source tables exist only while upgrading an archived database.
+            //noinspection SqlResolve
             statement.execute("""
                     CREATE TRIGGER IF NOT EXISTS remove_archive_source AFTER DELETE ON account_archive
                     BEGIN DELETE FROM legacy_account WHERE id_account=OLD.source_key; END
@@ -51,6 +53,7 @@ final class ArchiveMigration {
         while (true) {
             deadline.check();
             boolean more = db.write(c -> {
+                //noinspection SqlResolve
                 try (var statement = c.createStatement(); var row = statement.executeQuery("""
                         SELECT a.*,e.email FROM legacy_account a JOIN legacy_email_address e ON e.id_address=a.id_address
                         WHERE NOT EXISTS (SELECT 1 FROM account_archive WHERE source_key=a.id_account) LIMIT 1
@@ -116,9 +119,13 @@ final class ArchiveMigration {
                     (SELECT 1 FROM legacy_account WHERE id_address=e.id_address)
                     AND NOT EXISTS (SELECT 1 FROM legacy_mail WHERE id_sender_address=e.id_address) LIMIT 1
                     """, r -> true) != null) return;
+            //noinspection SqlResolve
             statement.execute("DROP TRIGGER remove_archive_source");
+            //noinspection SqlResolve
             statement.execute("DROP TABLE legacy_mail");
+            //noinspection SqlResolve
             statement.execute("DROP TABLE legacy_account");
+            //noinspection SqlResolve
             statement.execute("DROP TABLE legacy_email_address");
         }
     }

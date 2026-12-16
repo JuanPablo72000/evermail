@@ -12,7 +12,6 @@ import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -38,7 +37,7 @@ import javafx.stage.FileChooser;
  * @see com.juanpablo.evermail.presentation.MailPresenter#addAttachments(List)
  */
 public final class ComposeController {
-    private static final PseudoClass FILE_DRAG = PseudoClass.getPseudoClass("file-drag");
+    private static final String FILE_DRAG = "file-drag";
     @FXML private VBox compose;
     @FXML private Label ccLabel, bccLabel, subjectLabel;
     @FXML private TextField ccField, bccField, subjectField;
@@ -82,17 +81,24 @@ public final class ComposeController {
         // Capture drag events over the viewport, the cards and the button as well as the background.
         attachments.addEventFilter(DragEvent.DRAG_OVER, event -> {
             if (canReceiveFiles(event)) event.acceptTransferModes(TransferMode.COPY);
-            attachments.pseudoClassStateChanged(FILE_DRAG, event.isAccepted());
+            highlightDropArea(event.isAccepted());
             event.consume();
         });
         attachments.addEventFilter(DragEvent.DRAG_DROPPED, event -> {
-            attachments.pseudoClassStateChanged(FILE_DRAG, false);
+            highlightDropArea(false);
             boolean added = canReceiveFiles(event)
                     && add.test(event.getDragboard().getFiles().stream().map(File::toPath).toList());
             event.setDropCompleted(added);
             event.consume();
         });
-        attachments.setOnDragExited(event -> attachments.pseudoClassStateChanged(FILE_DRAG, false));
+        attachments.setOnDragExited(event -> highlightDropArea(false));
+    }
+
+    void highlightDropArea(boolean active) {
+        var styles = attachments.getStyleClass();
+        if (active == styles.contains(FILE_DRAG)) return;
+        if (active) styles.add(FILE_DRAG);
+        else styles.remove(FILE_DRAG);
     }
 
     private boolean canReceiveFiles(DragEvent event) {
@@ -107,7 +113,7 @@ public final class ComposeController {
     void renderAttachments(List<Path> files, boolean editable) {
         addAttachment.setDisable(!editable);
         attachmentHint.setVisible(editable && files.isEmpty());
-        if (!editable) attachments.pseudoClassStateChanged(FILE_DRAG, false);
+        if (!editable) highlightDropArea(false);
         if (displayedAttachments.equals(files)) return;
         boolean appended = files.size() > displayedAttachments.size() && files.containsAll(displayedAttachments);
         displayedAttachments = files;

@@ -1,18 +1,18 @@
 @font-face {
     font-family: Evermail Inter;
-    src: url("fonts/Inter-400.ttf") format("truetype");
+    src: url("../../src/main/resources/com/juanpablo/evermail/fonts/Inter-400.ttf") format("truetype");
     font-weight: 400;
     font-display: swap;
 }
 @font-face {
     font-family: Evermail Inter;
-    src: url("fonts/Inter-600.ttf") format("truetype");
+    src: url("../../src/main/resources/com/juanpablo/evermail/fonts/Inter-600.ttf") format("truetype");
     font-weight: 600 900;
     font-display: swap;
 }
 @font-face {
     font-family: Evermail Inria;
-    src: url("fonts/InriaSerif-400.ttf") format("truetype");
+    src: url("../../src/main/resources/com/juanpablo/evermail/fonts/InriaSerif-400.ttf") format("truetype");
     font-display: swap;
 }
 :root {
