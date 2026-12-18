@@ -15,6 +15,15 @@ public record OperationError(ErrorCode code, String message) {
             return new OperationError(code, smtpMessage(failure));
         }
         String message = switch (code) {
+            case GOOGLE_CONFIGURATION_MISSING -> "Falta la configuración de Google para este usuario de Windows. Pide al administrador que configure Google en Evermail.";
+            case OAUTH_CLIENT_REJECTED -> "El proveedor rechazó las credenciales de la aplicación. Revisa el registro OAuth de Evermail.";
+            case OAUTH_PROVIDER_ERROR -> "El proveedor no concedió acceso. Vuelve a iniciar sesión y comprueba los permisos de la cuenta.";
+            case OAUTH_CONNECTION_FAILED -> "No se pudo conectar con el servicio de inicio de sesión. Revisa tu conexión e inténtalo de nuevo.";
+            case OAUTH_TOKEN_EXCHANGE_FAILED -> "El proveedor no pudo completar el inicio de sesión después de la autorización. Vuelve a intentarlo.";
+            case OAUTH_REFRESH_FAILED -> "No se pudo renovar el acceso al correo. Inténtalo más tarde o vuelve a autorizar la cuenta.";
+            case OAUTH_TOKEN_INVALID, OAUTH_USERINFO_FAILED -> "No se pudo verificar tu identidad. Comprueba la fecha y hora del equipo y vuelve a iniciar sesión.";
+            case OAUTH_BROWSER_UNAVAILABLE -> "No se pudo abrir el navegador. Comprueba el navegador predeterminado de Windows.";
+            case OAUTH_STATE_MISMATCH -> "La respuesta no corresponde al inicio de sesión actual. Cierra la pestaña y vuelve a intentarlo.";
             case OAUTH_MAIL_PERMISSION_MISSING -> "El proveedor no concedió los permisos de correo necesarios. Vuelve a iniciar sesión y autoriza el acceso al buzón y el envío.";
             case CANCELLED -> "La operación fue cancelada.";
             case LOCAL_TIMEOUT, NETWORK_TIMEOUT, OAUTH_TIMEOUT -> "La operación superó el tiempo de espera.";

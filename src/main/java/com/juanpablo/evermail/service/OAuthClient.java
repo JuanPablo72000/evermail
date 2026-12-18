@@ -204,13 +204,21 @@ public class OAuthClient implements OAuthGateway {
                     .POST(HttpRequest.BodyPublishers.ofString(form(parameters))).build();
             HttpResponse<String> response = http.send(request, com.juanpablo.evermail.util.LimitedHttpBody.text(262_144));
             if (response.statusCode() != 200) {
-                boolean rejected = false;
+                ErrorCode failure = parameters.containsKey("refresh_token")
+                        ? ErrorCode.OAUTH_REFRESH_FAILED : ErrorCode.OAUTH_TOKEN_EXCHANGE_FAILED;
                 try {
                     JsonObject error = JsonParser.parseString(response.body()).getAsJsonObject();
-                    rejected = error.has("error") && "invalid_grant".equals(error.get("error").getAsString());
+                    String reason = error.get("error").getAsString();
+                    if ("invalid_grant".equals(reason)) failure = ErrorCode.REAUTH_REQUIRED;
+                    else if ("invalid_client".equals(reason) || "unauthorized_client".equals(reason))
+                        failure = ErrorCode.OAUTH_CLIENT_REJECTED;
+                    else if (config.getProvider() == OAuthProvider.GOOGLE && !parameters.containsKey("client_secret")
+                            && "invalid_request".equals(reason) && error.has("error_description")
+                            && error.get("error_description").getAsString().contains("client_secret"))
+                        failure = ErrorCode.GOOGLE_CONFIGURATION_MISSING;
                 } catch (Exception ignored) {
                 }
-                throw new OAuthAuthenticationException(rejected ? ErrorCode.REAUTH_REQUIRED : ErrorCode.OAUTH_TOKEN_EXCHANGE_FAILED,
+                throw new OAuthAuthenticationException(failure,
                         "Provider rejected the token request");
             }
             return JsonParser.parseString(response.body()).getAsJsonObject();

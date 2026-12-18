@@ -42,6 +42,18 @@ class InstalledConfigurationTest {
         var reopened = new EnvConfig(InstalledConfiguration.load(installation, profile, true));
         assertNull(reopened.imageProxyKey());
         assertEquals("unreadable-previous-configuration", Files.readString(protectedFile));
+        var source = temporary.resolve("registration.txt");
+        for (String id : new String[]{"other", "desktop"}) {
+            Files.writeString(source, "GOOGLE_CLIENT_ID=" + id + ".apps.googleusercontent.com\n"
+                    + "GOOGLE_CLIENT_SECRET=protected-test\nIMAGE_PROXY_URL=https://ignored.invalid\nIMAGE_PROXY_KEY=ignored\n");
+            InstalledConfiguration.importFrom(source, profile);
+            var loaded = new EnvConfig(InstalledConfiguration.load(installation, profile, true));
+            assertEquals(id.equals("desktop") ? "protected-test" : null,
+                    loaded.loadProvider(OAuthProvider.GOOGLE).getClientSecret());
+            assertNull(loaded.loadProvider(OAuthProvider.MICROSOFT).getClientSecret());
+            assertNull(loaded.imageProxyKey());
+            assertEquals("https://proxy.invalid/api/image", loaded.imageProxyUrl());
+        }
     }
 
     @Test void readsThePreviousEncryptedSettingsWithoutReimport() throws Exception {

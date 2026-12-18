@@ -15,6 +15,7 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 class ReferenceSite {
     private static final String MODULE = "com.juanpablo.evermail";
     private static final String PACKAGE_PATH = MODULE + "/com/juanpablo/evermail/";
+    private static final Path DEPLOYMENT = Path.of("deployment.html");
     private static final Pattern SENTENCES = Pattern.compile("(?<=\\.) (?=[A-Z])");
     private final Map<String, String> spanish = new LinkedHashMap<>();
     private final Map<String, String> prefixes = new LinkedHashMap<>();
@@ -32,7 +33,7 @@ class ReferenceSite {
         List<Path> originals;
         try (var paths = Files.walk(output)) {
             originals = paths.filter(Files::isRegularFile)
-                    .filter(file -> !file.startsWith(english) && !file.startsWith(assets))
+                    .filter(file -> !file.startsWith(english) && !file.startsWith(assets) && !file.equals(output.resolve(DEPLOYMENT)))
                     // Render the overview after counting all type pages, including non-static inner classes.
                     .sorted(Comparator.comparing(overview::equals)).toList();
         }
@@ -58,6 +59,13 @@ class ReferenceSite {
             } else {
                 Files.copy(file, counterpart, REPLACE_EXISTING);
             }
+        }
+        String guide = Files.readString(tools.resolve(DEPLOYMENT)).replace("{{version}}", args[3]);
+        for (boolean es : List.of(true, false)) {
+            Document page = Jsoup.parse(guide);
+            page.select(es ? "[lang=en]" : "[lang=es]").remove();
+            page.title(page.selectFirst("h1").text() + " · Evermail " + args[3]);
+            site.writePage(page, DEPLOYMENT, (es ? output : english).resolve(DEPLOYMENT), es);
         }
         Files.createDirectories(assets);
         Files.copy(tools.resolve("language.js"), assets.resolve("language.js"), REPLACE_EXISTING);
@@ -194,8 +202,13 @@ class ReferenceSite {
             doc.select("#reset-button, #page-search-reset").attr("aria-label", clear).attr("title", clear);
             doc.select("#page-search-reset").attr("value", es ? "Limpiar" : "Clear");
             doc.select("#page-search-notify").attr("role", "status");
-            prepareNavigation(doc, root, path, es);
+            if (!relative.equals(DEPLOYMENT)) prepareNavigation(doc, root, path, es);
             if (path.endsWith("/module-summary.html")) addOverview(doc, root, es);
+            if (path.equals(PACKAGE_PATH + "install/WindowsInstallation.html")
+                    || path.equals(PACKAGE_PATH + "install/package-summary.html")) {
+                main.selectFirst(".header").appendElement("p").appendElement("a")
+                        .attr("href", root + DEPLOYMENT).text(es ? "Guía de instalación y despliegue" : "Installation and deployment guide");
+            }
             addFigures(doc, path, assets, es);
             if (path.equals(PACKAGE_PATH + "ui/MailWindow.html") || path.equals(PACKAGE_PATH + "ui/package-summary.html")) {
                 addWindowPreview(doc, assets, es);
@@ -256,6 +269,8 @@ class ReferenceSite {
         actions.appendElement("a").attr("href", root + "allclasses-index.html")
                 .text(es ? "Consultar tipos" : "Browse types");
         actions.appendElement("a").attr("href", "#packages-summary").text(es ? "Ver paquetes" : "Browse packages");
+        actions.appendElement("a").attr("href", root + DEPLOYMENT)
+                .text(es ? "Instalación y despliegue" : "Installation and deployment");
         addPackageChart(hero, root, es);
         addRoutes(hero, root, es);
     }

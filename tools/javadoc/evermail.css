@@ -254,6 +254,50 @@ ul.ui-autocomplete { max-width: min(38rem, calc(100vw - 1rem)); max-height: 50vh
 .evermail-routes p { color: var(--muted); font-size: .92rem; line-height: 1.5; margin: .4rem 0 0; }
 .evermail-routes + hr { display: none; }
 
+/* Installation guide, shared by both offline editions. */
+.deployment .release-file {
+    display: grid;
+    gap: .7rem;
+    padding: 1.25rem;
+    border: 1px solid #78677f;
+    border-radius: .85rem;
+    background: #ffffff0b;
+    color: #f5eef9;
+}
+.deployment .release-file > code { color: var(--gold); font-size: 1.05rem; }
+.deployment .guide-layout {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr);
+    align-items: start;
+    gap: clamp(1rem, 4vw, 4rem);
+    margin-top: 2rem;
+}
+.deployment .guide-layout nav {
+    position: sticky;
+    top: 1rem;
+    background: #eee9f2;
+    padding: 1.25rem;
+    border-radius: .85rem;
+}
+.deployment .guide-layout nav a { display: block; padding: .45rem 0; }
+.deployment ol, .deployment ul { padding-inline-start: 1.4rem; }
+.deployment li::marker { color: #684381; font-weight: 600; }
+.deployment article { max-width: 76ch; }
+.deployment article li { margin-block: .6rem; }
+.deployment section { scroll-margin-top: 1rem; }
+.deployment section + section { border-top: 1px solid var(--border-color); padding-top: 1.7rem; margin-top: 2rem; }
+.deployment h2 { margin: 0 0 .85rem; font: 400 2rem/1.15 var(--display); }
+.deployment nav h2 { font-size: 1.5rem; }
+.deployment dt { font-weight: 600; }
+.deployment dd { margin: .35rem 0 1.25rem; }
+.deployment pre { background: var(--plum); color: white; white-space: pre-wrap; padding: 1rem; border-radius: .6rem; }
+.deployment pre code, .deployment .release-file span code { color: inherit; white-space: inherit; }
+.deployment .release-note { border-inline-start: .25rem solid var(--gold); background: #fff7e2; padding: 1rem; }
+@media (max-width: 52rem), print {
+    .deployment .guide-layout, .deployment .evermail-hero { grid-template-columns: minmax(0, 1fr); }
+    .deployment .guide-layout nav { position: static; }
+}
+
 /* Reference pages retain their generated summary tables, member IDs and signatures. */
 .header .sub-title { color: var(--muted); font-size: .88rem; }
 .type-signature, .package-signature, .member-signature {

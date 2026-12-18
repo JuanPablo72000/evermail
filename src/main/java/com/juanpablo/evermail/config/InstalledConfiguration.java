@@ -39,9 +39,11 @@ public final class InstalledConfiguration {
             // An older app image may only have settings supplied by its operator.
         }
 
-        // Public desktop builds never import a profile, environment override or operator secret.
+        // Only the matching Google desktop credential may come from the protected profile.
         if ("oidc".equals(defaults.getProperty("PROXY_AUTH"))) {
+            String googleSecret = matchingGoogleSecret(profile.resolve(FILE_NAME), defaults.getProperty("GOOGLE_CLIENT_ID"));
             return name -> switch (name) {
+                case "GOOGLE_CLIENT_SECRET" -> googleSecret;
                 case "GOOGLE_CLIENT_ID", "GOOGLE_REDIRECT_PORT", "MICROSOFT_CLIENT_ID",
                         "MICROSOFT_REDIRECT_PORT", "IMAGE_PROXY_URL" -> defaults.getProperty(name);
                 default -> null;
@@ -65,6 +67,18 @@ public final class InstalledConfiguration {
             String environment = System.getenv(name);
             return environment == null ? userSettings.getProperty(name, defaults.getProperty(name)) : environment;
         };
+    }
+
+    private static String matchingGoogleSecret(Path file, String clientId) {
+        if (clientId == null || clientId.isBlank() || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            Properties settings = readProtected(file);
+            return clientId.equals(settings.getProperty("GOOGLE_CLIENT_ID"))
+                    ? settings.getProperty("GOOGLE_CLIENT_SECRET") : null;
+        } catch (IOException | RuntimeException unavailable) {
+            // A missing or foreign DPAPI profile must not prevent Microsoft sign-in.
+            return null;
+        }
     }
 
     /** Protects an exact copy of the supplied dotenv file using the current Windows user. */

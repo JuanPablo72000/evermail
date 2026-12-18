@@ -15,6 +15,29 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OAuthTokenTransportTest {
+    @Test void googleCallbackExchangesCodeWithProtectedCredentialAndClassifiesRejections() throws Exception {
+        for (String secret : new String[]{null, "protected-test"}) {
+            var transport = new RecordingClient("Bearer");
+            transport.error = secret == null
+                    ? "{\"error\":\"invalid_request\",\"error_description\":\"client_secret is missing.\"}"
+                    : "{\"error\":\"invalid_client\"}";
+            var client = new OAuthClient(transport, uri -> {
+                var auth = OAuthClient.parseQuery(uri.getRawQuery());
+                assertFalse(auth.containsKey("client_secret"));
+                var callback = URI.create(auth.get("redirect_uri") + "?state=" + auth.get("state") + "&code=test");
+                HttpClient.newHttpClient().send(HttpRequest.newBuilder(callback).GET().build(), HttpResponse.BodyHandlers.discarding());
+            }, Clock.systemUTC());
+            var failure = assertThrows(OAuthAuthenticationException.class, () -> client.authorize(
+                    new ProviderConfig(OAuthProvider.GOOGLE, "client", secret), new CancellationToken()));
+            assertEquals(secret == null ? ErrorCode.GOOGLE_CONFIGURATION_MISSING : ErrorCode.OAUTH_CLIENT_REJECTED,
+                    failure.getErrorCode());
+            assertEquals("https://oauth2.googleapis.com/token", transport.request.uri().toString());
+            var form = OAuthClient.parseQuery(transport.body);
+            assertEquals(secret, form.get("client_secret"));
+            assertEquals("authorization_code", form.get("grant_type"));
+            assertNotNull(form.get("code_verifier"));
+        }
+    }
     @Test void publicRegistrationsRefreshWithoutAnySharedSecret() throws Exception {
         for (var provider : OAuthProvider.values()) {
             var transport = new RecordingClient("Bearer");
@@ -52,7 +75,7 @@ class OAuthTokenTransportTest {
     /** No sockets are opened. Captures the actual request built by OAuthClient. */
     private static final class RecordingClient extends HttpClient {
         private final String type;
-        HttpRequest request; String body;
+        HttpRequest request; String body; String error;
         RecordingClient(String type) { this.type=type; }
         @Override public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
             this.request=request;
@@ -65,11 +88,11 @@ class OAuthTokenTransportTest {
             });
             @SuppressWarnings("unchecked") T json = (T)("{\"access_token\":\"PRIVATE_ACCESS\",\"token_type\":\""+type+"\",\"expires_in\":3600}");
             return new HttpResponse<>() {
-                public int statusCode() { return 200; }
+                public int statusCode() { return error == null ? 200 : 400; }
                 public HttpRequest request() { return request; }
                 public Optional<HttpResponse<T>> previousResponse() { return Optional.empty(); }
                 public HttpHeaders headers() { return HttpHeaders.of(Map.of(),(a,b)->true); }
-                public T body() { return json; }
+                @SuppressWarnings("unchecked") public T body() { return error == null ? json : (T)error; }
                 public Optional<SSLSession> sslSession() { return Optional.empty(); }
                 public URI uri() { return request.uri(); }
                 public Version version() { return Version.HTTP_2; }

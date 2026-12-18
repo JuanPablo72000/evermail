@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.juanpablo.evermail"
-version = "1.0.2"
+version = "1.0.4"
 
 repositories {
     mavenCentral()
@@ -108,7 +108,7 @@ tasks.javadoc {
             executable = launcher.get().executablePath.asFile.absolutePath
             classpath = javadocTools
             mainClass.set(toolsDir.file("ReferenceSite.java").asFile.absolutePath)
-            args(destinationDir!!.absolutePath, toolsDir.asFile, figures.asFile)
+            args(destinationDir!!.absolutePath, toolsDir.asFile, figures.asFile, project.version.toString())
             isIgnoreExitValue = true
         }
         if (referenceSite.result.get().exitValue != 0) {

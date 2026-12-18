@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="stylesheet.css">
+</head>
+<body class="deployment">
+<header class="flex-header"></header>
+<main>
+    <div class="evermail-hero">
+        <div class="evermail-intro">
+            <div class="module-signature">Evermail {{version}} · Windows 10 / 11 · x64</div>
+            <h1 class="title" lang="es">Instalación y despliegue</h1>
+            <h1 class="title" lang="en">Installation and deployment</h1>
+            <p lang="es">Para usar Evermail basta con ejecutar el instalador e iniciar sesión. El paquete incluye Java 21, JavaFX y la configuración pública de escritorio.</p>
+            <p lang="en">Run the installer and sign in to use Evermail. The package includes Java 21, JavaFX and public desktop settings.</p>
+            <div class="evermail-actions">
+                <a href="#install" lang="es">Instalar en mi equipo</a><a href="#install" lang="en">Install on my PC</a>
+                <a href="#build" lang="es">Preparar una versión</a><a href="#build" lang="en">Prepare a release</a>
+            </div>
+        </div>
+        <div class="release-file">
+            <strong lang="es">Archivo para distribuir</strong><strong lang="en">File to distribute</strong>
+            <code>Evermail-{{version}}-windows-x64.exe</code>
+            <span lang="es">Comparte solo este archivo de <code>instaladores/</code>. Cada persona usa su propia cuenta y su perfil de Windows.</span>
+            <span lang="en">Share only this file from <code>instaladores/</code>. Each person uses their own account and Windows profile.</span>
+        </div>
+    </div>
+    <div class="guide-layout">
+        <nav aria-labelledby="contents">
+            <h2 id="contents"><span lang="es">En esta guía</span><span lang="en">In this guide</span></h2>
+            <ol>
+                <li><a href="#install"><span lang="es">Instalar y actualizar</span><span lang="en">Install and update</span></a></li>
+                <li><a href="#profile"><span lang="es">Datos y persistencia</span><span lang="en">Data and persistence</span></a></li>
+                <li><a href="#uninstall"><span lang="es">Desinstalar</span><span lang="en">Uninstall</span></a></li>
+                <li><a href="#build"><span lang="es">Generar el instalador</span><span lang="en">Build the installer</span></a></li>
+                <li><a href="#services"><span lang="es">Servicios y Azure</span><span lang="en">Services and Azure</span></a></li>
+                <li><a href="#release"><span lang="es">Verificar y distribuir</span><span lang="en">Verify and distribute</span></a></li>
+            </ol>
+        </nav>
+        <article>
+            <section id="install">
+                <h2 lang="es">Instalar y actualizar</h2><h2 lang="en">Install and update</h2>
+                <ol lang="es">
+                    <li>Si ya usas Evermail, ciérralo y espera a que termine. Ejecuta la nueva versión desde el mismo usuario de Windows. No hace falta desinstalar antes.</li>
+                    <li>Abre el archivo <code>.exe</code>. El asistente instala Evermail para tu usuario sin pedir permisos de administrador. Puedes añadir un acceso directo al escritorio.</li>
+                    <li>Abre Evermail desde Inicio. En el primer uso, elige Google o Microsoft y completa la autorización en el navegador. No necesitas crear un archivo <code>.env</code>.</li>
+                </ol>
+                <ol lang="en">
+                    <li>For an update, close Evermail and wait for it to exit. Run the new installer under the same Windows user. You can leave the previous version installed.</li>
+                    <li>Open the <code>.exe</code>. The wizard installs Evermail for your user without administrator privileges. You can add a desktop shortcut.</li>
+                    <li>Open Evermail from Start. On first use, choose Google or Microsoft and authorize access in the browser. You do not need to create a <code>.env</code> file.</li>
+                </ol>
+                <p lang="es">Si el proveedor restringe el acceso a usuarios de prueba, autoriza la cuenta antes de distribuir el instalador. Instalar el programa no concede acceso al buzón.</p>
+                <p lang="en">If the provider restricts access to test users, authorize the account before distributing the installer. Installation alone does not grant mailbox access.</p>
+            </section>
+            <section id="profile">
+                <h2 lang="es">Dónde se guardan los correos</h2><h2 lang="en">Where mail is stored</h2>
+                <dl>
+                    <dt><code>%LOCALAPPDATA%\Programs\Evermail</code></dt>
+                    <dd lang="es">Carpeta predeterminada del programa, el entorno Java y las dependencias. La actualización reemplaza estos archivos.</dd>
+                    <dd lang="en">Default location of the application, Java runtime and dependencies. Updates replace these files.</dd>
+                    <dt><code>%APPDATA%\Evermail\evermail.db</code></dt>
+                    <dd lang="es">SQLite conserva los mensajes de Entrada, Enviados y Borradores, las marcas de lectura, las fotos y los cursores. Los cuerpos y otros campos sensibles se cifran con claves guardadas en el Administrador de credenciales de Windows.</dd>
+                    <dd lang="en">SQLite retains Inbox, Sent and Drafts messages, read flags, photos and folder cursors. Bodies and other sensitive fields are encrypted with keys held in Windows Credential Manager.</dd>
+                </dl>
+                <p lang="es"><strong>Cerrar la ventana</strong> conserva el perfil. <strong>Cerrar sesión</strong> elimina los datos locales y las claves de esa cuenta. La caché comparte un límite de 100 cuerpos recuperables dentro del presupuesto total de 2.000.000.000 bytes. Los adjuntos guardados en Descargas quedan fuera de la caché.</p>
+                <p lang="en"><strong>Closing the window</strong> keeps the profile. <strong>Signing out</strong> removes that account’s local data and keys. The cache shares a limit of 100 replaceable message bodies within the overall 2,000,000,000-byte budget. Files saved in Downloads are separate from the cache.</p>
+                <p><a href="com.juanpablo.evermail/com/juanpablo/evermail/repository/package-summary.html" lang="es">Persistencia y migraciones de SQLite</a><a href="com.juanpablo.evermail/com/juanpablo/evermail/repository/package-summary.html" lang="en">SQLite persistence and migrations</a></p>
+            </section>
+            <section id="uninstall">
+                <h2 lang="es">Desinstalar desde Windows</h2><h2 lang="en">Uninstall from Windows</h2>
+                <p lang="es">Cierra Evermail. En Windows 11 abre <strong>Configuración → Aplicaciones → Aplicaciones instaladas → Evermail → Desinstalar</strong>. También puedes buscar «Desinstalar Evermail» en Inicio. Usa Tab para recorrer las opciones y Entrar para elegir. Confirma la desinstalación cuando Windows lo solicite.</p>
+                <p lang="en">Close Evermail. In Windows 11, go to <strong>Settings → Apps → Installed apps → Evermail → Uninstall</strong>. You can also search for “Desinstalar Evermail” in Start. Use Tab to move between options and Enter to choose. Confirm removal when prompted.</p>
+                <ul lang="es">
+                    <li><strong>Conservar mis datos locales</strong> es la opción inicial. Retira el programa y los accesos directos. Si reinstalas con el mismo usuario, puedes recuperar el perfil.</li>
+                    <li><strong>Eliminar mis datos locales</strong> retira además la base de datos, las claves, las preferencias, las cachés y los temporales administrados. Conserva los correos del proveedor, los adjuntos descargados y los archivos ajenos.</li>
+                    <li><strong>Cancelar</strong> deja todo como estaba.</li>
+                </ul>
+                <ul lang="en">
+                    <li><strong>Conservar mis datos locales</strong> is selected by default. It removes the application and shortcuts. Reinstall under the same Windows user to reuse your profile.</li>
+                    <li><strong>Eliminar mis datos locales</strong> also removes the database, keys, preferences, caches and managed temporary files. Provider mail, downloaded attachments and unrelated files remain untouched.</li>
+                    <li><strong>Cancelar</strong> leaves everything in place.</li>
+                </ul>
+                <p lang="es">Si hay archivos bloqueados, cierra las instancias de Evermail y vuelve a intentarlo. El auxiliar <a href="com.juanpablo.evermail/com/juanpablo/evermail/install/WindowsInstallation.html">EvermailCleanup.exe</a> comprueba el bloqueo de la base antes de eliminar los datos.</p>
+                <p lang="en">If files are locked, close all instances of Evermail and retry. The <a href="com.juanpablo.evermail/com/juanpablo/evermail/install/WindowsInstallation.html">EvermailCleanup.exe</a> helper checks the database lock before removing data.</p>
+            </section>
+            <section id="build">
+                <h2 lang="es">Generar el instalador</h2><h2 lang="en">Build the installer</h2>
+                <p lang="es">En el equipo de compilación, usa Windows x64 y apunta <code>JAVA_HOME</code> a un JDK 21 x64 con JMOD y sin JavaFX preinstalado. Añade <code>ISCC.exe</code> de Inno Setup al PATH o pasa su ruta con <code>-Compiler</code>. La versión 1.0.3 se probó con Inno Setup 6.4.3.</p>
+                <p lang="en">On the Windows x64 build machine, set <code>JAVA_HOME</code> to a 64-bit JDK 21 with JMOD files and without bundled JavaFX. Add Inno Setup’s <code>ISCC.exe</code> to PATH or specify its path with <code>-Compiler</code>. Release 1.0.3 was tested with Inno Setup 6.4.3.</p>
+                <p lang="es">Asigna una versión nueva en <code>build.gradle.kts</code>. El script conserva los instaladores anteriores y rechaza nombres repetidos. Desde la raíz del proyecto, ejecuta los pasos en PowerShell y continúa solo si el anterior terminó correctamente.</p>
+                <p lang="en">Set a new version in <code>build.gradle.kts</code>. The script preserves previous installers and rejects duplicate filenames. Run each step in PowerShell from the project root and continue only if the preceding step succeeds.</p>
+                <pre><code>.\gradlew.bat test assemble javadoc
+.\installer\windows\build.ps1
+Get-FileHash .\instaladores\Evermail-{{version}}-windows-x64.exe -Algorithm SHA256</code></pre>
+                <ol lang="es">
+                    <li><strong>Gradle</strong> ejecuta las pruebas y genera los archivos de distribución y la referencia bilingüe. El script usa <code>installDist</code> para reunir los módulos.</li>
+                    <li><strong>jlink y jpackage</strong> crean el entorno Java con soporte de accesibilidad y preparan los ejecutables de Evermail y de limpieza.</li>
+                    <li><strong>VerifyPublicProfile</strong> comprueba la configuración pública en un perfil vacío y prueba la limpieza con datos sintéticos. El script también verifica los módulos y busca archivos privados antes de empaquetar.</li>
+                    <li><strong>Inno Setup</strong> procesa <code>installer/windows/Evermail.iss</code>. El mismo identificador de aplicación permite actualizar la instalación y mantener su entrada en Windows.</li>
+                </ol>
+                <ol lang="en">
+                    <li><strong>Gradle</strong> runs tests and builds the distribution and bilingual reference. The script uses <code>installDist</code> to collect the modules.</li>
+                    <li><strong>jlink and jpackage</strong> build the Java runtime with accessibility support and prepare the application and cleanup launchers.</li>
+                    <li><strong>VerifyPublicProfile</strong> checks public settings in an empty profile and tests cleanup with synthetic data. The script also validates modules and checks for private files before packaging.</li>
+                    <li><strong>Inno Setup</strong> processes <code>installer/windows/Evermail.iss</code>. Keeping the same application ID lets Windows update the installation and retain its entry.</li>
+                </ol>
+            </section>
+            <section id="services">
+                <h2 lang="es">Servicios y despliegue en Azure</h2><h2 lang="en">Services and Azure deployment</h2>
+                <p lang="es">El instalador distribuye el cliente de Windows. El proxy de imágenes se publica por separado en Azure. Antes de distribuir una versión, comprueba que el servicio HTTPS esté activo y acepte los registros de Google y Microsoft que usa el cliente.</p>
+                <p lang="en">The installer distributes the Windows client. The image proxy is deployed separately to Azure. Before distributing a release, verify that the HTTPS service is running and accepts the client’s Google and Microsoft registrations.</p>
+                <p lang="es">El script lee el archivo local de configuración y copia a <code>desktop-oauth.properties</code> únicamente los identificadores públicos, los puertos de redirección y la URL autorizada. Selecciona el modo OIDC. El paquete incluye la plantilla <code>.env.example</code>. El archivo privado, las claves de Azure y la base de datos se quedan fuera del instalador.</p>
+                <p lang="en">The build script reads the local configuration and copies only public identifiers, redirect ports and the approved URL into <code>desktop-oauth.properties</code>. It selects OIDC mode. The package includes the <code>.env.example</code> template. The private file, Azure keys and database stay out of the installer.</p>
+                <p lang="es">El cliente presenta el token de identidad al servicio de sesiones y comprueba que la respuesta corresponda a la cuenta activa. Las imágenes externas y los logotipos BIMI comparten una sesión de hasta 15 minutos. Si la renovación falla, el cuerpo del mensaje sigue disponible sin las imágenes remotas.</p>
+                <p lang="en">The client presents the ID token to the session service and checks that the response matches the active account. External images and BIMI logos share a session lasting up to 15 minutes. If renewal fails, the message body remains readable without remote images.</p>
+                <p><a href="com.juanpablo.evermail/com/juanpablo/evermail/config/InstalledConfiguration.html">InstalledConfiguration</a> · <a href="com.juanpablo.evermail/com/juanpablo/evermail/service/ImageProxySessions.html">ImageProxySessions</a></p>
+            </section>
+            <section id="release">
+                <h2 lang="es">Verificar y distribuir</h2><h2 lang="en">Verify and distribute</h2>
+                <p lang="es">Prueba el ejecutable final en un perfil de Windows aislado con una cuenta de prueba y datos prescindibles.</p>
+                <p lang="en">Test the final executable in an isolated Windows profile with a test account and disposable data.</p>
+                <ol lang="es">
+                    <li>Instala sin Java ni configuración local previa. Comprueba los accesos de Inicio y la entrada en Aplicaciones instaladas.</li>
+                    <li>Prueba el inicio de sesión con ambos proveedores. Abre un correo con imágenes externas y descarga un adjunto en Descargas.</li>
+                    <li>Abre correos de las tres carpetas. Cierra y vuelve a abrir sin conexión. Comprueba cuerpos en caché, marcas de lectura y cursores. Repite después de actualizar.</li>
+                    <li>Abre el diálogo interactivo y prueba el teclado y Cancelar. Conserva los datos, reinstala y comprueba que se descifren. Después prueba el borrado explícito y verifica que solo queden los archivos ajenos y las descargas.</li>
+                </ol>
+                <ol lang="en">
+                    <li>Install without a pre-existing Java runtime or local configuration. Check Start shortcuts and the Installed apps entry.</li>
+                    <li>Test sign-in with both providers. Open a message with external images and save an attachment in Downloads.</li>
+                    <li>Open mail in all three folders. Close and reopen offline. Check cached bodies, read flags and cursors. Repeat after updating.</li>
+                    <li>Open the interactive dialog and test keyboard navigation and Cancel. Keep the data, reinstall and confirm it can be decrypted. Then test explicit removal and verify that unrelated files and downloads survive.</li>
+                </ol>
+                <p class="release-note" lang="es">El instalador 1.0.3 se generó sin firma digital. Windows puede mostrar una advertencia. Publica el SHA-256 del archivo final en un canal de confianza para que el destinatario pueda comprobar la descarga.</p>
+                <p class="release-note" lang="en">The 1.0.3 installer was built without a digital signature. Windows may show a warning. Publish the final file’s SHA-256 digest through a trusted channel so recipients can verify the download.</p>
+                <p><a href="#contents" lang="es">Volver al índice de la guía</a><a href="#contents" lang="en">Back to guide contents</a></p>
+            </section>
+        </article>
+    </div>
+</main>
+</body>
+</html>

@@ -2,7 +2,8 @@
 param(
     [string]$Compiler = 'ISCC.exe',
     [string]$PublicOAuthFile = (Join-Path $PSScriptRoot '..\..\.env'),
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$KeepTestImage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,7 +79,7 @@ try {
 
     try {
         # Keep third-party modules on the module path. Several dependencies are automatic modules.
-        & $jlink --add-modules 'java.se,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.jsobject,jdk.unsupported,jdk.xml.dom,jdk.zipfs' `
+        & $jlink --add-modules 'java.se,jdk.accessibility,jdk.charsets,jdk.crypto.ec,jdk.httpserver,jdk.jsobject,jdk.unsupported,jdk.xml.dom,jdk.zipfs' `
             --strip-debug --compress=2 --no-header-files --no-man-pages --output $runtime
         if ($LASTEXITCODE -ne 0) { throw 'No se pudo construir el runtime de Java.' }
         $cleanup = Join-Path $staging 'cleanup.properties'
@@ -126,6 +127,11 @@ try {
         & $packagedJava --module-path $imageModules --patch-module "com.juanpablo.evermail=$probe" `
             --module 'com.juanpablo.evermail/com.juanpablo.evermail.config.VerifyPublicProfile' $staging $expectedProxy
         if ($LASTEXITCODE -ne 0) { throw 'Falló la prueba del perfil limpio o la desinstalación.' }
+        if ($KeepTestImage) {
+            $testImage = Join-Path $repo ('build\smoke-image-' + [guid]::NewGuid())
+            Copy-Item -LiteralPath (Join-Path $imageDir 'Evermail') -Destination $testImage -Recurse
+            Write-Output "Smoke image: $testImage"
+        }
 
         & $compilerCommand.Source "/DAppVersion=$version" "/DAppImage=$imageDir\Evermail" `
             "/O$staging" (Join-Path $PSScriptRoot 'Evermail.iss')

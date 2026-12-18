@@ -38,7 +38,11 @@ Source: "{#AppImage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 Source: "{#ProjectDir}LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ProjectDir}.env.example"; DestDir: "{app}"; Flags: ignoreversion
 
+[Tasks]
+Name: "desktopicon"; Description: "Crear un acceso directo en el &escritorio"; Flags: unchecked
+
 [Icons]
+Name: "{userdesktop}\Evermail"; Filename: "{app}\Evermail.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{group}\Evermail"; Filename: "{app}\Evermail.exe"; WorkingDir: "{app}"
 Name: "{group}\Desinstalar Evermail"; Filename: "{uninstallexe}"
 
@@ -73,12 +77,12 @@ begin
       if CompareText(ParamStr(Index), '/PURGELOCALDATA') = 0 then PurgeLocalData := True;
     Exit;
   end;
+  { Inno Setup 6.4.3 supplies Cancel. Only label the two command links. }
   Choice := TaskDialogMsgBox('Desinstalar Evermail',
     'Puedes conservar tus datos para otra instalación con este usuario de Windows.',
     mbInformation, MB_YESNOCANCEL, ['Desinstalar solo Evermail y conservar mis datos locales',
      'Desinstalar Evermail y eliminar mis datos locales'#13#10 +
-     'Elimina la caché, las cuentas, las claves y la configuración del perfil local. Conserva el correo del proveedor.',
-     'Cancelar'], 0);
+     'Elimina las cuentas locales, las claves, la caché y la configuración. Conserva el correo del proveedor y tus adjuntos en Descargas.'], 0);
   PurgeLocalData := Choice = IDNO;
   Result := (Choice = IDYES) or PurgeLocalData;
 end;
